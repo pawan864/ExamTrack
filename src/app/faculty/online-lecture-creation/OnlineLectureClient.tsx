@@ -1,0 +1,700 @@
+'use client'
+
+import { useState } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  MonitorPlay,
+  Plus,
+  Edit,
+  Trash2,
+  Power,
+  PowerOff,
+  Sparkles,
+  Calendar,
+  Loader2,
+  Play,
+  FileUp,
+} from 'lucide-react'
+import {
+  createLecturePractice,
+  createAILecturePractice,
+  toggleLecturePracticeStatus,
+  deleteLecturePractice,
+} from './actions'
+import { useRouter } from 'next/navigation'
+import { ExamPlatformPlayer } from '@/components/exam/ExamPlatformPlayer'
+
+export default function OnlineLectureClient({
+  initialPractices,
+  myStudents = [],
+  faculty = null,
+}: {
+  initialPractices: any[]
+  myStudents?: any[]
+  faculty?: any
+}) {
+  const [practices, setPractices] = useState(initialPractices)
+  const [activeTab, setActiveTab] = useState<'manage' | 'ai'>('manage')
+  const [showCreate, setShowCreate] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  // AI Generator state (Online Lecture Creation: Exam Name, Year, Total Questions, Platform Name, Subject, Topic, Question Type, Tag, PDF Upload, Prompt)
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [numQuestions, setNumQuestions] = useState('')
+  const [questionType, setQuestionType] = useState('MCQ')
+  const [tagOption, setTagOption] = useState('Practice MCQ')
+
+  // Exam platform view state
+  const [activePlatformPractice, setActivePlatformPractice] = useState<any | null>(null)
+
+  const router = useRouter()
+
+  const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setLoading(true)
+    const formData = new FormData(e.currentTarget)
+    await createLecturePractice(formData)
+    setShowCreate(false)
+    router.refresh()
+    setLoading(false)
+  }
+
+  const handleAIGenerate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    const formData = new FormData(form)
+    const examName = ((formData.get('examName') as string) || '').trim()
+    const examYear = ((formData.get('examYear') as string) || '').trim()
+    const subjectInput = ((formData.get('subject') as string) || '').trim()
+    const topicInput = ((formData.get('topicInput') as string) || '').trim()
+    const platformName = ((formData.get('platformName') as string) || '').trim()
+    const customPrompt = ((formData.get('customPrompt') as string) || '').trim()
+    const rawQuestionType = ((formData.get('questionType') as string) || 'MCQ').trim()
+    const customQuestionType = ((formData.get('customQuestionType') as string) || '').trim()
+    const resolvedQuestionType = rawQuestionType === 'Custom' ? customQuestionType : rawQuestionType
+    const rawTag = ((formData.get('tagOption') as string) || 'Practice MCQ').trim()
+    const customTag = ((formData.get('customTag') as string) || '').trim()
+    const resolvedTag = rawTag === 'Custom' ? customTag : rawTag
+    const file = formData.get('file') as File | null
+
+    if (formData.get('numQuestions') === 'custom') {
+      formData.set('numQuestions', ((formData.get('customNumQuestions') as string) || '').trim())
+    }
+
+    const totalQuestionsValue = Number(formData.get('numQuestions'))
+    if (
+      !examName ||
+      !examYear ||
+      !platformName ||
+      !subjectInput ||
+      !topicInput ||
+      !totalQuestionsValue ||
+      totalQuestionsValue < 1 ||
+      !resolvedQuestionType ||
+      !resolvedTag
+    ) {
+      alert('Please fill all mandatory fields: Exam Name, Year, Total Questions, Platform Name, Subject, Topic, Question Type, and Tag.')
+      return
+    }
+
+    const hasFile = !!(file && file.size > 0)
+
+    const combinedExamLabel = [examName, examYear].filter(Boolean).join(' ') || 'Lecture Practice MCQ'
+    const generationTopic = [combinedExamLabel, subjectInput, topicInput].filter(Boolean).join(' - ')
+    formData.set('topic', generationTopic)
+    formData.set('questionType', resolvedQuestionType)
+    formData.set('tag', resolvedTag)
+    formData.set('mode', 'pdf-mcq')
+    setIsGenerating(true)
+
+    try {
+      const res = await fetch('/api/generate-test', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || 'Failed to generate questions')
+
+      const numQ = data.questions.length || 1
+      const totalMarks = numQ
+      const marksPerQuestion = 1
+
+      const formattedQuestions = data.questions.map((q: any) => {
+        const isSubj = q.type === 'subjective' || !Array.isArray(q.options) || q.options.length === 0
+        return {
+          questionType: isSubj ? 'subjective' : 'mcq',
+          questionText: q.question,
+          options: isSubj ? [] : q.options,
+          correctOptionIndex: isSubj ? -1 : (typeof q.correctAnswer === 'number' ? q.correctAnswer : 0),
+          modelAnswer: q.modelAnswer || '',
+          marks: marksPerQuestion,
+        }
+      })
+
+      const pdfBaseName = hasFile && file ? file.name.replace(/\.pdf$/i, '') : ''
+      const finalTitle = topicInput || pdfBaseName || combinedExamLabel
+
+      const result = await createAILecturePractice(
+        finalTitle,
+        topicInput || pdfBaseName || combinedExamLabel,
+        resolvedTag || 'Lecture Practice MCQ',
+        hasFile ? 'pdf' : 'ai',
+        numQ,
+        totalMarks,
+        formattedQuestions,
+        undefined,
+        [],
+        [],
+        [],
+        combinedExamLabel,
+        subjectInput,
+        platformName,
+        examYear,
+        resolvedQuestionType,
+        resolvedTag
+      )
+
+      if (result.item) {
+        setPractices((prev) => [result.item, ...prev])
+        // Open directly in the Exam Platform view
+        setActivePlatformPractice(result.item)
+      }
+
+      setActiveTab('manage')
+      router.refresh()
+    } catch (err: any) {
+      alert(err.message || 'Failed to generate Lecture Practice MCQ')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const handleToggle = async (id: string, status: string) => {
+    setPractices(
+      practices.map((p) =>
+        p._id === id ? { ...p, status: status === 'Published' ? 'Draft' : 'Published' } : p
+      )
+    )
+    await toggleLecturePracticeStatus(id, status)
+    router.refresh()
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this Lecture Practice MCQ?')) return
+    setPractices(practices.filter((p) => p._id !== id))
+    await deleteLecturePractice(id)
+    router.refresh()
+  }
+
+  if (activePlatformPractice) {
+    const mappedQuestions = (activePlatformPractice.questions || []).map((q: any) => {
+      const isSubj = q.questionType === 'subjective' || !Array.isArray(q.options) || q.options.length === 0
+      return {
+        type: (isSubj ? 'subjective' : 'mcq') as 'mcq' | 'subjective',
+        question: q.questionText,
+        options: q.options || [],
+        correctAnswer: q.correctOptionIndex ?? 0,
+        modelAnswer: q.modelAnswer || '',
+        marks: q.marks ?? 1,
+      }
+    })
+
+    return (
+      <ExamPlatformPlayer
+        title={activePlatformPractice.title}
+        brandTitle={activePlatformPractice.platformName || 'GenZ Career Wing'}
+        examLabel={activePlatformPractice.examLabel || activePlatformPractice.category || 'Lecture Practice MCQ'}
+        subject={activePlatformPractice.subject || ''}
+        topic={activePlatformPractice.topic || activePlatformPractice.title}
+        tag={activePlatformPractice.tag || ''}
+        questionType={activePlatformPractice.questionType || ''}
+        subtitle="Lecture Practice MCQ"
+        userName={faculty?.name || 'Faculty'}
+        durationMinutes={activePlatformPractice.durationMinutes || 30}
+        questions={mappedQuestions}
+        onExit={() => setActivePlatformPractice(null)}
+        exitLabel="Back to Online Lecture Creation"
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+        <div>
+          <h2 className="text-[28px] font-bold text-slate-800 dark:text-white flex items-center gap-3">
+            <MonitorPlay className="w-8 h-8 text-emerald-600" /> Online Lecture Creation
+          </h2>
+          <p className="text-[15px] text-slate-500 mt-1">
+            Create Lecture Practice MCQ content using AI, PDF MCQ upload, or manual builder, and preview in the Exam Platform.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-fit gap-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('manage')}
+          className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeTab === 'manage'
+              ? 'bg-white dark:bg-slate-900 text-emerald-600 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Lecture Practice MCQs
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('ai')}
+          className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${
+            activeTab === 'ai'
+              ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" /> AI Generator & PDF MCQ
+        </button>
+      </div>
+
+      {activeTab === 'manage' && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setActiveTab('ai')}
+              className="border-indigo-200 text-indigo-600 hover:bg-indigo-50"
+            >
+              <FileUp className="w-4 h-4 mr-2" /> Generate with AI / PDF
+            </Button>
+            <Button
+              onClick={() => setShowCreate(!showCreate)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" /> Create Lecture MCQ Manually
+            </Button>
+          </div>
+
+          {showCreate && (
+            <Card className="bg-white dark:bg-slate-900 border-emerald-100 dark:border-emerald-900/50">
+              <CardHeader>
+                <CardTitle className="text-lg">Create Lecture Practice MCQ</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreate} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold">Lecture Title</label>
+                      <Input name="title" required placeholder="e.g. Lecture 4: Thermodynamics Practice" />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold">Topic / Subject</label>
+                      <Input name="topic" placeholder="e.g. First Law of Thermodynamics" />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold">Category</label>
+                      <Input name="category" defaultValue="Lecture Practice MCQ" />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold">Duration (Minutes)</label>
+                      <Input name="duration" type="number" defaultValue="30" required />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold">Total Marks</label>
+                      <Input name="totalMarks" type="number" defaultValue="100" required />
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-200 dark:border-slate-800 pt-4 mt-4">
+                    <h4 className="text-sm font-semibold mb-3">Target Audience (Leave empty for all)</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <div className="space-y-2">
+                        <label className="text-xs text-slate-500 font-medium">Filter by Section</label>
+                        <div className="flex flex-col gap-2 max-h-32 overflow-y-auto p-2 border border-slate-200 rounded-md">
+                          {faculty?.sectionsTaught?.map((sec: string) => (
+                            <label key={sec} className="flex items-center gap-2 text-sm">
+                              <input type="checkbox" name="sections" value={sec} className="rounded border-slate-300" />
+                              {sec}
+                            </label>
+                          ))}
+                          {!faculty?.sectionsTaught?.length && (
+                            <span className="text-xs text-slate-400">No sections assigned</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs text-slate-500 font-medium">Filter by Batch</label>
+                        <div className="flex flex-col gap-2 max-h-32 overflow-y-auto p-2 border border-slate-200 rounded-md">
+                          {faculty?.batchesTaught?.map((bat: string) => (
+                            <label key={bat} className="flex items-center gap-2 text-sm">
+                              <input type="checkbox" name="batches" value={bat} className="rounded border-slate-300" />
+                              {bat}
+                            </label>
+                          ))}
+                          {!faculty?.batchesTaught?.length && (
+                            <span className="text-xs text-slate-400">No batches assigned</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs text-slate-500 font-medium">Specific Students</label>
+                        <div className="flex flex-col gap-2 max-h-32 overflow-y-auto p-2 border border-slate-200 rounded-md">
+                          {myStudents.map((stu: any) => (
+                            <label key={stu._id} className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                name="specificStudents"
+                                value={stu._id}
+                                className="rounded border-slate-300"
+                              />
+                              <span className="truncate" title={`${stu.name} (${stu.studentId})`}>
+                                {stu.name}
+                              </span>
+                            </label>
+                          ))}
+                          {!myStudents.length && (
+                            <span className="text-xs text-slate-400">No students found</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={loading} className="bg-emerald-600 text-white hover:bg-emerald-700">
+                      {loading ? 'Creating...' : 'Save Lecture Practice'}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {practices.length === 0 ? (
+            <div className="p-12 text-center text-slate-500 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+              No Lecture Practice MCQs created yet. Click &quot;AI Generator &amp; PDF MCQ&quot; or &quot;Create Lecture MCQ Manually&quot; to begin.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {practices.map((item) => (
+                <div
+                  key={item._id}
+                  className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 hover:shadow-md transition-shadow"
+                >
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-xl">
+                      <MonitorPlay className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        item.status === 'Published'
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2 line-clamp-2">
+                    {item.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 line-clamp-2">
+                    {item.topic || item.category || 'Lecture Practice MCQ'}
+                  </p>
+
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    <span className="text-xs font-medium px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-md">
+                      {item.questions?.length || 0} Questions
+                    </span>
+                    {item.questionType && (
+                      <span className="text-xs font-medium px-2 py-1 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-md">
+                        {item.questionType}
+                      </span>
+                    )}
+                    {item.tag && (
+                      <span className="text-xs font-medium px-2 py-1 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-md">
+                        {item.tag}
+                      </span>
+                    )}
+                    {item.sourceType === 'pdf' && (
+                      <span className="text-xs font-medium px-2 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-md">
+                        PDF
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 gap-2 flex-wrap">
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.push(`/faculty/online-lecture-creation/${item._id}`)}
+                        className="px-3"
+                      >
+                        <Edit className="w-4 h-4 mr-1" /> Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActivePlatformPractice(item)}
+                        disabled={!item.questions?.length}
+                        className="px-3 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                      >
+                        <Play className="w-4 h-4 mr-1" /> Exam Platform
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggle(item._id, item.status)}
+                        className={`px-3 ${
+                          item.status === 'Published'
+                            ? 'text-amber-600 hover:text-amber-700'
+                            : 'text-emerald-600 hover:text-emerald-700'
+                        }`}
+                      >
+                        {item.status === 'Published' ? (
+                          <PowerOff className="w-4 h-4 mr-1" />
+                        ) : (
+                          <Power className="w-4 h-4 mr-1" />
+                        )}
+                        {item.status === 'Published' ? 'Unpublish' : 'Publish'}
+                      </Button>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleDelete(item._id)}
+                      className="text-red-500 hover:text-red-600 hover:bg-red-50 px-3"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'ai' && (
+        <Card className="bg-white dark:bg-slate-900 border-indigo-100 dark:border-indigo-900/50 shadow-sm max-w-2xl mx-auto">
+          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800/50">
+            <CardTitle className="text-2xl text-indigo-900 dark:text-indigo-300">
+              AI Content Generator
+            </CardTitle>
+            <p className="text-slate-500 text-sm">
+              Generate Lecture Practice MCQs from a topic or upload a PDF MCQ sheet to launch in the Exam Platform
+            </p>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleAIGenerate} className="space-y-5">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                  Exam Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  name="examName"
+                  required
+                  placeholder="Enter Exam Name (e.g. JEE Main)"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Year <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="examYear"
+                    required
+                    placeholder="Enter Year (e.g. 2025)"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Total Question <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="numQuestions"
+                    value={numQuestions}
+                    onChange={(e) => setNumQuestions(e.target.value)}
+                    required
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  >
+                    <option value="" disabled>
+                      Select Total Questions
+                    </option>
+                    <option value="5">5 Questions</option>
+                    <option value="10">10 Questions</option>
+                    <option value="20">20 Questions</option>
+                    <option value="custom">Custom...</option>
+                  </select>
+                  {numQuestions === 'custom' && (
+                    <input
+                      type="number"
+                      name="customNumQuestions"
+                      placeholder="Enter Total Questions (1-100)"
+                      min="1"
+                      max="100"
+                      required
+                      className="w-full mt-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                  Platform Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  name="platformName"
+                  required
+                  placeholder="Enter Platform Name (e.g. GenZ Career Wing)"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Subject <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="subject"
+                    required
+                    placeholder="Enter Subject (e.g. Physics)"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Topic <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="topicInput"
+                    required
+                    placeholder="Enter Topic (e.g. Mechanics)"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Question Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="questionType"
+                    value={questionType}
+                    onChange={(e) => setQuestionType(e.target.value)}
+                    required
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  >
+                    <option value="MCQ">MCQ</option>
+                    <option value="Subjective">Subjective</option>
+                    <option value="Mix">Mix (MCQ + Subjective)</option>
+                    <option value="Custom">Custom...</option>
+                  </select>
+                  {questionType === 'Custom' && (
+                    <input
+                      type="text"
+                      name="customQuestionType"
+                      required
+                      placeholder="Enter custom question type (e.g. Assertion-Reason, Numerical + MCQ)"
+                      className="w-full mt-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                    Tag <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="tagOption"
+                    value={tagOption}
+                    onChange={(e) => setTagOption(e.target.value)}
+                    required
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  >
+                    <option value="PYQ">PYQ</option>
+                    <option value="Practice MCQ">Practice MCQ</option>
+                    <option value="Mock Test">Mock Test</option>
+                    <option value="Custom">Custom...</option>
+                  </select>
+                  {tagOption === 'Custom' && (
+                    <input
+                      type="text"
+                      name="customTag"
+                      required
+                      placeholder="Enter custom tag (e.g. DPP, Crash Course)"
+                      className="w-full mt-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                  Upload PDF Lecture / PDF MCQ (Optional if using Prompt)
+                </label>
+                <input
+                  type="file"
+                  name="file"
+                  accept="application/pdf"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
+                  Prompt (Generate MCQs directly or add instructions for PDF)
+                </label>
+                <textarea
+                  name="customPrompt"
+                  rows={3}
+                  placeholder="Enter your prompt to generate MCQs without a PDF (e.g. Generate 10 conceptual & numerical MCQs on Kinematics) or add extra instructions for the PDF..."
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none resize-y"
+                />
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <Button
+                  type="submit"
+                  disabled={isGenerating}
+                  className="w-full py-6 text-lg bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-lg"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Generating Lecture Practice MCQ...
+                    </>
+                  ) : (
+                    'Generate Lecture Practice MCQ'
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
