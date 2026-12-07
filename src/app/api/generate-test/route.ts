@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     const questionType = (formData.get('questionType') as string | null)?.trim() || 'MCQ'
     const tag = (formData.get('tag') as string | null)?.trim() || ''
 
-    const geminiKey = process.env.GEMINI_API_KEY
+    const geminiKey = (process.env.GEMINI_API_KEY?.trim() || '').replace(/^["']+|["']+$/g, '')
     if (!geminiKey) {
       return NextResponse.json({ error: 'GEMINI_API_KEY is required to generate mock tests.' }, { status: 500 })
     }
