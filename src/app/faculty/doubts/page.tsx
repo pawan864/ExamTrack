@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { MessageSquare, Users, User as UserIcon } from 'lucide-react'
 import ChatUI from '@/components/chat/ChatUI'
 
-export default async function FacultyDoubtsPage({ searchParams }: { searchParams: { section?: string } }) {
+export default async function FacultyDoubtsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   await dbConnect()
   const session = await getSession()
   if (!session?.userId) redirect('/login')
@@ -15,13 +15,15 @@ export default async function FacultyDoubtsPage({ searchParams }: { searchParams
   const user = await User.findById(session.userId).lean()
   if (!user || user.role !== 'faculty') redirect('/login')
 
+  const resolvedSearchParams = await searchParams
+
   // Find all sections that have students assigned to this faculty
   const students = await User.find({ assignedFacultyId: session.userId, role: 'student' }).lean()
   
   // Extract unique sections
   const sections = Array.from(new Set(students.map((s: any) => s.section || 'General'))).sort()
 
-  const activeSection = searchParams.section || (sections.length > 0 ? sections[0] : null)
+  const activeSection = resolvedSearchParams.section || (sections.length > 0 ? sections[0] : null)
 
   let messages = []
   let activeSectionStudents = []

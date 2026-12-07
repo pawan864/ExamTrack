@@ -7,7 +7,7 @@ import { SyllabusTracker } from './SyllabusTracker'
 import { ResultForm } from './ResultForm'
 import { getSession } from '@/lib/auth'
 
-export default async function ExamDetailPage({ params }: { params: { id: string } }) {
+export default async function ExamDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   
   await dbConnect()

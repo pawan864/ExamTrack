@@ -5,7 +5,7 @@ import MockTest from '@/models/MockTest'
 import { TestPlayerClient } from './TestPlayerClient'
 import mongoose from 'mongoose'
 
-export default async function MockTestPlayerPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
+export default async function MockTestPlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
   if (!session?.userId) redirect('/login')
 

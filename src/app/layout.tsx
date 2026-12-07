@@ -43,22 +43,27 @@ export default async function RootLayout({
 
   const session = await getSession();
   if (session?.userId) {
-    await dbConnect();
-    user = await User.findById(session.userId).lean();
-    if (user?.role === 'student') {
-      let faculty = null;
-      if (user.assignedFacultyId) {
-        faculty = await User.findById(user.assignedFacultyId).lean();
-      } else if (user.section) {
-        faculty = await User.findOne({ 
-          role: 'faculty', 
-          sectionsTaught: user.section 
-        }).lean();
+    try {
+      await dbConnect();
+      user = await User.findById(session.userId).lean();
+      if (user?.role === 'student') {
+        let faculty = null;
+        if (user.assignedFacultyId) {
+          faculty = await User.findById(user.assignedFacultyId).lean();
+        } else if (user.section) {
+          faculty = await User.findOne({ 
+            role: 'faculty', 
+            sectionsTaught: user.section 
+          }).lean();
+        }
+        
+        if (faculty?.disabledStudentNavItems) {
+          disabledNavItems = faculty.disabledStudentNavItems;
+        }
       }
-      
-      if (faculty?.disabledStudentNavItems) {
-        disabledNavItems = faculty.disabledStudentNavItems;
-      }
+    } catch (err) {
+      console.error("[RootLayout] Failed to load session user:", err);
+      user = null;
     }
   }
 

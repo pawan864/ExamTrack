@@ -5,7 +5,7 @@ import Assessment from '@/models/Assessment'
 import { TestPlayerClient } from './PreviewPlayerClient'
 import mongoose from 'mongoose'
 
-export default async function AssessmentPreviewPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
+export default async function AssessmentPreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
   if (!session?.userId) redirect('/login')
 
