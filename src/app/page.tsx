@@ -11,7 +11,6 @@ import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
 
 import { getSession } from '@/lib/auth'
-import { auth, currentUser } from '@clerk/nextjs/server'
 import User from '@/models/User'
 import DashboardView from '@/components/DashboardView'
 import MetricsSection from '@/components/MetricsSection'
@@ -883,17 +882,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
 }
 export default async function HomePage() {
   const session = await getSession();
-  let clerkUserId: string | null = null;
-  if (!session?.userId) {
-    try {
-      const clerkAuth = await auth();
-      clerkUserId = clerkAuth.userId;
-    } catch {
-      clerkUserId = null;
-    }
-  }
-
-  const isLoggedIn = !!clerkUserId || !!session?.userId;
+  const isLoggedIn = !!session?.userId;
 
   return <LandingPage isLoggedIn={isLoggedIn} />;
 }

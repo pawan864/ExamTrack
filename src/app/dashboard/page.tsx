@@ -1,7 +1,6 @@
 import dbConnect from '@/lib/mongodb'
 import Exam from '@/models/Exam'
 import { getSession } from '@/lib/auth'
-import { auth, currentUser } from '@clerk/nextjs/server'
 import User from '@/models/User'
 import DashboardView from '@/components/DashboardView'
 import { redirect } from 'next/navigation'
@@ -10,55 +9,17 @@ export default async function DashboardPage() {
     await dbConnect();
     
     const session = await getSession();
-    let clerkUserId: string | null = null;
-    try {
-      const clerkAuth = await auth();
-      clerkUserId = clerkAuth.userId;
-    } catch {
-      clerkUserId = null;
-    }
-
-    let finalUserId = session?.userId;
+    const finalUserId = session?.userId;
     let userName = 'User';
     let userImage = '';
     let userPhone = '';
 
-    let user = null;
-    if (clerkUserId) {
-      try {
-        user = await currentUser();
-        if (user) {
-          userImage = user.imageUrl || '';
-          userPhone = user.phoneNumbers?.[0]?.phoneNumber || user.emailAddresses?.[0]?.emailAddress || 'No Contact Added';
-          userName = user.fullName || 'User';
-        }
-      } catch {
-        user = null;
-      }
-    }
-  
-    // If logged in via Clerk but we dont have a session ID yet, map to Mongo
-    if (!finalUserId && clerkUserId) {
-      if (user) {
-        const email = user.emailAddresses[0]?.emailAddress;
-        if (email) {
-          let mongoUser = await User.findOne({ email });
-          if (!mongoUser) {
-            mongoUser = await User.create({
-              name: user.fullName || 'User',
-              email: email,
-              password: 'clerk-sso-placeholder'
-            });
-          }
-          finalUserId = mongoUser._id.toString();
-          userName = mongoUser.name;
-        }
-      }
-    } else if (finalUserId) {
-      const mongoUser = await User.findById(finalUserId).lean();
+    if (finalUserId) {
+      const mongoUser: any = await User.findById(finalUserId).lean();
       if (mongoUser) {
-        if (!user) userName = mongoUser.name; // Use mongo name if not from Clerk
-        if (!userPhone) userPhone = mongoUser.email || 'No Contact Added';
+        userName = mongoUser.name || 'User';
+        userImage = mongoUser.profilePhoto || '';
+        userPhone = mongoUser.mobile || mongoUser.email || 'No Contact Added';
       }
     }
     

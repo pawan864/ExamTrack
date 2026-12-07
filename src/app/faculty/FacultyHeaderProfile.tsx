@@ -9,17 +9,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { User, Settings, LogOut } from 'lucide-react'
-import { useClerk } from '@clerk/nextjs'
 import { clearCustomSession } from '@/app/(auth)/actions'
 
 export function FacultyHeaderProfile({ user }: { user: any }) {
   const router = useRouter()
-  const { signOut } = useClerk()
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault()
     await clearCustomSession()
-    await signOut()
     window.location.href = '/'
   }
 

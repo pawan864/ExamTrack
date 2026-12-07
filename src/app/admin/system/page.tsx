@@ -18,7 +18,7 @@ export default function SystemPage() {
         <CardContent className="space-y-4">
           <div className="flex justify-between items-center p-4 bg-slate-50 rounded-lg"><span className="font-medium text-sm">Next.js Web Server</span><span className="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full font-bold">Operational</span></div>
           <div className="flex justify-between items-center p-4 bg-slate-50 rounded-lg"><span className="font-medium text-sm">MongoDB Database</span><span className="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full font-bold">Operational</span></div>
-          <div className="flex justify-between items-center p-4 bg-slate-50 rounded-lg"><span className="font-medium text-sm">Clerk Authentication API</span><span className="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full font-bold">Operational</span></div>
+          <div className="flex justify-between items-center p-4 bg-slate-50 rounded-lg"><span className="font-medium text-sm">Session Authentication API</span><span className="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full font-bold">Operational</span></div>
           <div className="flex justify-between items-center p-4 bg-slate-50 rounded-lg"><span className="font-medium text-sm">AI Copilot Engine</span><span className="text-xs px-2 py-1 bg-amber-100 text-amber-700 rounded-full font-bold">Degraded Performance</span></div>
         </CardContent>
       </Card>

@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import dbConnect from '@/lib/mongodb'
 import User from '@/models/User'
-import { auth, currentUser } from '@clerk/nextjs/server'
 import { getSession } from '@/lib/auth'
 import AdminPortalShell from './AdminPortalShell'
 
@@ -9,31 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await dbConnect()
 
   const session = await getSession()
-  let finalUserId = session?.userId
-  let clerkUserId: string | null = null
-
-  if (!finalUserId) {
-    try {
-      const clerkAuth = await auth()
-      clerkUserId = clerkAuth.userId
-    } catch {
-      clerkUserId = null
-    }
-  }
-
-  if (!finalUserId && clerkUserId) {
-    try {
-      const user = await currentUser()
-      if (user?.emailAddresses?.[0]?.emailAddress) {
-        const mongoUser = await User.findOne({ email: user.emailAddresses[0].emailAddress }).lean()
-        if (mongoUser) {
-          finalUserId = mongoUser._id.toString()
-        }
-      }
-    } catch {
-      // Ignore Clerk lookup error if unauthenticated
-    }
-  }
+  const finalUserId = session?.userId
 
   if (!finalUserId) {
     redirect('/login')

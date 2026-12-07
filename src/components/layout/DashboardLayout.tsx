@@ -8,7 +8,6 @@ import { LayoutDashboard, FileText, BookOpen, Calendar, CheckSquare, FolderOpen,
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { clearCustomSession } from '@/app/(auth)/actions'
-import { useClerk } from '@clerk/nextjs'
 import { ThemeToggle } from '@/components/ThemeToggle'
 
 export const navItems = [
@@ -71,16 +70,10 @@ export function DashboardLayout({
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const pathname = usePathname()
-  const { signOut } = useClerk()
   
   const handleLogout = async (e: React.FormEvent) => {
     e.preventDefault()
     await clearCustomSession()
-    try {
-      await signOut()
-    } catch(err) {
-      // Ignore clerk signout errors if not logged in via clerk
-    }
     window.location.href = '/login'
   }
 

@@ -32,7 +32,6 @@ import dbConnect from "@/lib/mongodb";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AOSInit } from "@/components/AOSInit";
 import NetworkStatus from "@/components/NetworkStatus";
-import { ClerkProvider } from "@clerk/nextjs";
 
 export default async function RootLayout({
   children,
@@ -64,7 +63,6 @@ export default async function RootLayout({
   }
 
   return (
-    <ClerkProvider>
     <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
@@ -86,6 +84,5 @@ export default async function RootLayout({
         </ThemeProvider>
       </body>
     </html>
-    </ClerkProvider>
   );
 }

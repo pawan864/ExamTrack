@@ -2,19 +2,11 @@
 
 import { LogOut } from 'lucide-react'
 import { clearCustomSession } from '@/app/(auth)/actions'
-import { useClerk } from '@clerk/nextjs'
 
 export default function LogoutButton({ variant = 'faculty' }: { variant?: 'faculty' | 'admin' }) {
-  const { signOut } = useClerk()
-
   const handleLogout = async (e: React.FormEvent) => {
     e.preventDefault()
     await clearCustomSession()
-    try {
-      await signOut()
-    } catch(err) {
-      // Ignore
-    }
     window.location.href = '/login'
   }
 

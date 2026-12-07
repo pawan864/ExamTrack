@@ -3,28 +3,11 @@
 import dbConnect from '@/lib/mongodb'
 import User from '@/models/User'
 import { getSession } from '@/lib/auth'
-import { auth, currentUser } from '@clerk/nextjs/server'
 import { revalidatePath } from 'next/cache'
 
 async function getAdminId() {
   const session = await getSession()
-  let finalUserId = session?.userId
-
-  if (!finalUserId) {
-    try {
-      const { userId: clerkUserId } = await auth()
-      if (clerkUserId) {
-        const user = await currentUser()
-        if (user?.emailAddresses?.[0]?.emailAddress) {
-          const mongoUser = await User.findOne({ email: user.emailAddresses[0].emailAddress }).lean()
-          if (mongoUser) finalUserId = mongoUser._id.toString()
-        }
-      }
-    } catch {
-      // Ignore Clerk middleware context error when unauthenticated
-    }
-  }
-  return finalUserId
+  return session?.userId
 }
 
 export async function allocateFaculty(facultyId: string, sections: string[], batches: string[], subjects: string[] = []) {

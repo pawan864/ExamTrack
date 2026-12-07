@@ -1,6 +1,5 @@
 import dbConnect from '@/lib/mongodb'
 import { getSession } from '@/lib/auth'
-import { auth, currentUser } from '@clerk/nextjs/server'
 import User from '@/models/User'
 import { redirect } from 'next/navigation'
 import { User as UserIcon, Mail, Phone, Layers, GraduationCap, CreditCard, IdCard } from 'lucide-react'
@@ -10,23 +9,7 @@ export default async function StudentProfilePage() {
   await dbConnect()
 
   const session = await getSession()
-  let userId = session?.userId
-
-  if (!userId) {
-    try {
-      const clerkAuth = await auth()
-      if (clerkAuth.userId) {
-        const clerkUser = await currentUser()
-        const email = clerkUser?.emailAddresses?.[0]?.emailAddress
-        if (email) {
-          const found = await User.findOne({ email }).lean()
-          if (found) userId = found._id.toString()
-        }
-      }
-    } catch {
-      // Ignore Clerk lookup failure
-    }
-  }
+  const userId = session?.userId
 
   if (!userId) redirect('/login')
 
