@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -351,6 +351,8 @@ export function ExamPlatformPlayer({
   const [pickerTab, setPickerTab] = useState<'colors' | 'wallpapers'>('colors')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const colorPickerRef = useRef<HTMLDivElement>(null)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const [cardScale, setCardScale] = useState(1)
   const [isDark, setIsDark] = useState(false)
   const [themeId, setThemeId] = useState('royal-purple')
@@ -371,6 +373,37 @@ export function ExamPlatformPlayer({
     document.addEventListener('fullscreenchange', onFsChange)
     return () => document.removeEventListener('fullscreenchange', onFsChange)
   }, [])
+
+  // Close color picker or profile dropdown whenever user clicks outside or presses Escape
+  useEffect(() => {
+    if (!colorPickerOpen && !menuOpen) return
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+
+      if (colorPickerOpen && colorPickerRef.current && !colorPickerRef.current.contains(target)) {
+        setColorPickerOpen(false)
+      }
+      if (menuOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setColorPickerOpen(false)
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick, true)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick, true)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [colorPickerOpen, menuOpen])
 
   const activeTheme = PLATFORM_THEMES.find((t) => t.id === themeId) || PLATFORM_THEMES[0]
   const activeWallpaper = PLATFORM_WALLPAPERS.find((w) => w.id === wallpaperId) || PLATFORM_WALLPAPERS[0]
@@ -624,7 +657,7 @@ export function ExamPlatformPlayer({
             </button>
 
             {/* 20-Color Platform Theme Picker */}
-            <div className="sm:relative">
+            <div ref={colorPickerRef} className="sm:relative">
               <button
                 type="button"
                 onClick={() => {
@@ -752,7 +785,7 @@ export function ExamPlatformPlayer({
             </div>
 
             {/* Teacher Profile + Controls */}
-            <div className="flex items-center gap-1 sm:gap-4 border-l border-white/20 sm:border-white/25 pl-1.5 sm:pl-4 relative shrink-0">
+            <div ref={profileMenuRef} className="flex items-center gap-1 sm:gap-4 border-l border-white/20 sm:border-white/25 pl-1.5 sm:pl-4 relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
