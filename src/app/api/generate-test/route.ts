@@ -1,11 +1,61 @@
 import { NextResponse } from 'next/server'
 import { buildGeminiPartFromFile, type GeminiFilePart } from '@/lib/extract-document-text'
+import { generateWithGeminiFallback } from '@/lib/gemini-client'
+
+function extractQuestionsArray(rawText: string): any[] {
+  const cleaned = rawText
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim()
+
+  const parseCandidate = (text: string) => {
+    const parsed = JSON.parse(text)
+    if (Array.isArray(parsed)) return parsed
+    if (parsed && Array.isArray(parsed.questions)) return parsed.questions
+    throw new Error('Response is not a question array')
+  }
+
+  try {
+    return parseCandidate(cleaned)
+  } catch {
+    const firstBracket = cleaned.indexOf('[')
+    const lastBracket = cleaned.lastIndexOf(']')
+    if (firstBracket !== -1 && lastBracket > firstBracket) {
+      return parseCandidate(cleaned.slice(firstBracket, lastBracket + 1))
+    }
+    throw new Error('AI returned malformed JSON. Please try again.')
+  }
+}
+
+function normalizeQuestions(rawQuestions: any[]) {
+  return rawQuestions
+    .filter((q) => q && typeof q.question === 'string' && q.question.trim().length > 0)
+    .map((q) => {
+      const options = Array.isArray(q.options)
+        ? q.options.map((opt: unknown) => String(opt ?? '').trim()).filter(Boolean)
+        : []
+      const isSubjective = q.type === 'subjective' || options.length < 2
+      const rawCorrect = typeof q.correctAnswer === 'number' ? q.correctAnswer : 0
+      const safeCorrect =
+        isSubjective ? -1 : rawCorrect >= 0 && rawCorrect < options.length ? rawCorrect : 0
+
+      return {
+        type: isSubjective ? 'subjective' : 'mcq',
+        question: q.question.trim(),
+        options: isSubjective ? [] : options,
+        correctAnswer: safeCorrect,
+        ...(q.modelAnswer ? { modelAnswer: String(q.modelAnswer).trim() } : {}),
+      }
+    })
+}
 
 export async function POST(req: Request) {
   try {
     const formData = await req.formData()
     const topic = formData.get('topic') as string
-    const numQuestions = parseInt(formData.get('numQuestions') as string) || 10
+    const rawNumQuestions = parseInt(formData.get('numQuestions') as string, 10) || 10
+    const numQuestions = Math.min(Math.max(rawNumQuestions, 1), 100)
     const file = formData.get('file') as File | null
     const mode = formData.get('mode') as string | null
     const customPrompt = (formData.get('customPrompt') as string | null)?.trim() || ''
@@ -128,70 +178,22 @@ Format:
       }
     }
 
-    const modelsToTry = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']
-    let geminiData: any = null
-    let lastErrorMessage = 'Failed to generate test'
+    const { text: textResponse, modelUsed } = await generateWithGeminiFallback(geminiKey, {
+      parts,
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      systemInstruction:
+        'You are an expert academic assessment author. Return accurate, unambiguous exam questions strictly matching the requested count and JSON schema. Verify every correctAnswer index matches the exact correct option (0-based).',
+    })
 
-    for (const modelName of modelsToTry) {
-      try {
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { temperature: 0.2 }
-            }),
-            signal: AbortSignal.timeout(60000),
-          }
-        )
+    const parsedQuestions = extractQuestionsArray(textResponse)
+    const questions = normalizeQuestions(parsedQuestions)
 
-        const data = await geminiRes.json()
-        if (geminiRes.ok) {
-          geminiData = data
-          break
-        }
-
-        lastErrorMessage = data.error?.message || `Model ${modelName} failed`
-        const isRetryable =
-          geminiRes.status === 429 ||
-          geminiRes.status === 503 ||
-          geminiRes.status === 404 ||
-          /high demand|overloaded|quota|not found/i.test(lastErrorMessage)
-
-        if (!isRetryable) {
-          throw new Error(`Gemini API Error: ${lastErrorMessage}`)
-        }
-      } catch (fetchErr: any) {
-        if (fetchErr?.name === 'TimeoutError' || fetchErr?.name === 'AbortError') {
-          lastErrorMessage = `Model ${modelName} timed out`
-          continue
-        }
-        throw fetchErr
-      }
+    if (questions.length === 0) {
+      throw new Error('AI returned an empty question list. Please try again.')
     }
 
-    if (!geminiData) {
-      throw new Error(`Gemini API Error: ${lastErrorMessage}`)
-    }
-
-    let textResponse = geminiData.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!textResponse) {
-      throw new Error('No valid response from AI')
-    }
-
-    textResponse = textResponse.replace(/^```json/i, '').replace(/```$/i, '').trim()
-
-    let questions = []
-    try {
-      questions = JSON.parse(textResponse)
-    } catch (e) {
-      console.error("Failed to parse JSON:", textResponse)
-      throw new Error('AI returned malformed JSON. Please try again.')
-    }
-
-    return NextResponse.json({ questions })
+    return NextResponse.json({ questions, modelUsed })
 
   } catch (error: any) {
     console.error('Test Generation Error:', error)

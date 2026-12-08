@@ -33,4 +33,7 @@ const LecturePracticeSchema = new mongoose.Schema({
   timestamps: true
 })
 
+LecturePracticeSchema.index({ facultyId: 1, createdAt: -1 })
+LecturePracticeSchema.index({ status: 1, createdAt: -1 })
+
 export default mongoose.models.LecturePractice || mongoose.model('LecturePractice', LecturePracticeSchema)

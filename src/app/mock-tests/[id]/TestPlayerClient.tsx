@@ -41,6 +41,9 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
   const [savedStateLoaded, setSavedStateLoaded] = useState(false)
   const [isResuming, setIsResuming] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const isSubmittingRef = useRef(false)
   const [preTestStage, setPreTestStage] = useState<'env-check' | 'guidelines'>('env-check')
   const [agreedToRules, setAgreedToRules] = useState(false)
   
@@ -76,31 +79,41 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
     else if (ua.indexOf("Linux") !== -1) detectedOs = "Linux"
     const winMatch = ua.match(/Windows NT (\d+\.\d+)/)
     if (winMatch) {
-        if (winMatch[1] === '10.0') detectedOs = "Windows 10/11"
-        else if (winMatch[1] === '6.3') detectedOs = "Windows 8.1"
-        else if (winMatch[1] === '6.2') detectedOs = "Windows 8"
-        else if (winMatch[1] === '6.1') detectedOs = "Windows 7"
+      if (winMatch[1] === '10.0') detectedOs = "Windows 10/11"
+      else if (winMatch[1] === '6.3') detectedOs = "Windows 8.1"
+      else if (winMatch[1] === '6.2') detectedOs = "Windows 8"
+      else if (winMatch[1] === '6.1') detectedOs = "Windows 7"
     }
     setSysInfo(p => ({ ...p, os: detectedOs }))
-    setEnvChecks(p => ({ ...p, os: 'passed', ip: 'checking' }))
-    
-    // 3. Real-Time IP Fetch
-    try {
-      const res = await fetch('https://api.ipify.org?format=json')
-      if (res.ok) {
-        const data = await res.json()
-        setSysInfo(p => ({ ...p, ip: data.ip || 'Unknown' }))
-        setEnvChecks(p => ({ ...p, ip: 'passed', location: 'checking' }))
-      } else {
-        throw new Error('IP Fetch Failed')
+
+    const isSecure = window.isSecureContext || window.location.hostname === 'localhost'
+    setEnvChecks(p => ({
+      ...p,
+      os: 'passed',
+      ip: 'checking',
+      location: 'checking',
+      system: isSecure ? 'passed' : 'failed',
+      media: isSecure ? 'checking' : 'failed',
+    }))
+
+    // Run IP, Geolocation, and Media concurrently with short timeouts so pre-test never hangs
+    const ipPromise = (async () => {
+      try {
+        const res = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(2500) })
+        if (res.ok) {
+          const data = await res.json()
+          setSysInfo(p => ({ ...p, ip: data.ip || 'Verified' }))
+        } else {
+          setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
+        }
+      } catch {
+        setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
+      } finally {
+        setEnvChecks(p => ({ ...p, ip: 'passed' }))
       }
-    } catch (e) {
-      setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
-      setEnvChecks(p => ({ ...p, ip: 'passed', location: 'checking' }))
-    }
-    
-    // 4. Real-Time GPS Location (Browser API)
-    const getLocation = () => new Promise<void>((resolve) => {
+    })()
+
+    const locationPromise = new Promise<void>((resolve) => {
       if (!('geolocation' in navigator)) {
         setSysInfo(p => ({ ...p, location: 'Unsupported' }))
         setEnvChecks(p => ({ ...p, location: 'failed' }))
@@ -112,50 +125,41 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
         async (position) => {
           const { latitude, longitude } = position.coords
           try {
-            // Reverse Geocode for City/Country
-            const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`)
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+              { signal: AbortSignal.timeout(2500) }
+            )
             const geoData = await geoRes.json()
             const city = geoData.address?.city || geoData.address?.town || geoData.address?.state
             const country = geoData.address?.country
             setSysInfo(p => ({ ...p, location: city && country ? `${city}, ${country}` : `Lat: ${latitude.toFixed(2)}, Lng: ${longitude.toFixed(2)}` }))
-          } catch(e) {
+          } catch {
             setSysInfo(p => ({ ...p, location: `Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}` }))
           }
           setEnvChecks(p => ({ ...p, location: 'passed' }))
           resolve()
         },
-        (error) => {
+        () => {
           setSysInfo(p => ({ ...p, location: 'Permission Denied' }))
           setEnvChecks(p => ({ ...p, location: 'failed' }))
           resolve()
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
       )
     })
-    
-    await getLocation()
-    
-    // 5. System / Browser Security
-    setEnvChecks(p => ({ ...p, system: 'checking' }))
-    // Perform a quick real-time window property check
-    const isSecure = window.isSecureContext
-    if (!isSecure && window.location.hostname !== 'localhost') {
-       setEnvChecks(p => ({ ...p, system: 'failed' }))
-    } else {
-       setEnvChecks(p => ({ ...p, system: 'passed', media: 'checking' }))
-    }
-    
-    // 6. Real-Time Media (Camera & Mic)
-    if (envChecks.system !== 'failed') {
+
+    const mediaPromise = (async () => {
+      if (!isSecure) return
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
         stream.getTracks().forEach(track => track.stop())
         setEnvChecks(p => ({ ...p, media: 'passed' }))
-      } catch (err) {
+      } catch {
         setEnvChecks(p => ({ ...p, media: 'failed' }))
       }
-    }
-    
+    })()
+
+    await Promise.all([ipPromise, locationPromise, mediaPromise])
   }, [])
 
   useEffect(() => {
@@ -189,17 +193,56 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
 
   const [violations, setViolations] = useState({ tabSwitches: 0, fullscreenExits: 0 })
 
-  // Save State dynamically
+  const answersRef = useRef(answers)
+  const timeLeftRef = useRef(timeLeft)
+  const violationsRef = useRef(violations)
+  const sysInfoRef = useRef(sysInfo)
+  const currentIdxRef = useRef(currentQuestionIndex)
+
+  useEffect(() => { answersRef.current = answers }, [answers])
+  useEffect(() => { timeLeftRef.current = timeLeft }, [timeLeft])
+  useEffect(() => { violationsRef.current = violations }, [violations])
+  useEffect(() => { sysInfoRef.current = sysInfo }, [sysInfo])
+  useEffect(() => { currentIdxRef.current = currentQuestionIndex }, [currentQuestionIndex])
+
+  // Save State immediately when answers/question/violations change (avoids 1-second localStorage lag)
   useEffect(() => {
     if (hasStarted && !isFinished && !isLoading) {
-      localStorage.setItem(`mockTest_${test._id}`, JSON.stringify({
-        answers,
-        timeLeft,
-        currentQuestionIndex,
-        violations
-      }))
+      try {
+        localStorage.setItem(`mockTest_${test._id}`, JSON.stringify({
+          answers,
+          timeLeft: timeLeftRef.current,
+          currentQuestionIndex,
+          violations
+        }))
+      } catch {
+        // Ignore storage errors
+      }
     }
-  }, [answers, timeLeft, currentQuestionIndex, violations, hasStarted, isFinished, isLoading, test._id])
+  }, [answers, currentQuestionIndex, violations, hasStarted, isFinished, isLoading, test._id])
+
+  // Periodic local checkpoint every 10s + beforeunload flush
+  useEffect(() => {
+    if (!hasStarted || isFinished || isLoading) return
+    const saveSnapshot = () => {
+      try {
+        localStorage.setItem(`mockTest_${test._id}`, JSON.stringify({
+          answers: answersRef.current,
+          timeLeft: timeLeftRef.current,
+          currentQuestionIndex: currentIdxRef.current,
+          violations: violationsRef.current
+        }))
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    const localTimer = setInterval(saveSnapshot, 10000)
+    window.addEventListener('beforeunload', saveSnapshot)
+    return () => {
+      clearInterval(localTimer)
+      window.removeEventListener('beforeunload', saveSnapshot)
+    }
+  }, [hasStarted, isFinished, isLoading, test._id])
 
   // Fullscreen Detection
   useEffect(() => {
@@ -249,6 +292,51 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
     }
   }, [hasStarted, isFinished, isLoading])
 
+  const handleSubmitTest = useCallback(async (autoSubmit = false) => {
+    if (isSubmittingRef.current) return
+    if (!autoSubmit && !confirm('Are you sure you want to submit your test?')) return
+
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
+    setSubmitError(null)
+
+    const latestAnswers = answersRef.current
+    const latestViolations = violationsRef.current
+    const latestSysInfo = sysInfoRef.current
+
+    let finalScore = 0
+    test.questions.forEach((q: any, i: number) => {
+      if (latestAnswers[i] === q.correctAnswer) finalScore++
+    })
+
+    let lastError: any = null
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, 400 * attempt))
+        }
+        await submitTestScore(test._id, finalScore, test.questions.length, latestSysInfo, latestViolations, latestAnswers)
+        setScore(finalScore)
+        setIsFinished(true)
+        setIsFullscreen(false)
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {})
+        }
+        localStorage.removeItem(`mockTest_${test._id}`)
+        isSubmittingRef.current = false
+        setIsSubmitting(false)
+        return
+      } catch (err: any) {
+        lastError = err
+        console.error(`Mock test submit attempt ${attempt + 1} failed:`, err)
+      }
+    }
+
+    isSubmittingRef.current = false
+    setIsSubmitting(false)
+    setSubmitError(lastError?.message || 'Network/server busy while saving test. Please click Retry Submit.')
+  }, [test._id, test.questions])
+
   // Timer Logic
   useEffect(() => {
     if (!hasStarted || isFinished || isPaused || !isFullscreen || isLoading) return
@@ -256,14 +344,14 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer)
-          handleSubmitTest()
+          handleSubmitTest(true)
           return 0
         }
         return prev - 1
       })
     }, 1000)
     return () => clearInterval(timer)
-  }, [hasStarted, isFinished, isPaused, isFullscreen, isLoading])
+  }, [hasStarted, isFinished, isPaused, isFullscreen, isLoading, handleSubmitTest])
 
   const startLoadingSequence = () => {
     setIsLoading(true)
@@ -272,7 +360,7 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
       setHasStarted(true)
       setIsPaused(false)
       setTabViolation(false)
-    }, 5000) // 5 seconds loading delay
+    }, 800)
   }
 
   const handleStartOrResume = () => {
@@ -306,27 +394,6 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
 
   const handleSelectAnswer = (optIndex: number) => {
     setAnswers(prev => ({ ...prev, [currentQuestionIndex]: optIndex }))
-  }
-
-  const handleSubmitTest = async () => {
-    if (!confirm('Are you sure you want to submit your test?')) return
-    
-    let finalScore = 0
-    test.questions.forEach((q: any, i: number) => {
-      if (answers[i] === q.correctAnswer) finalScore++
-    })
-    
-    setScore(finalScore)
-    setIsFinished(true)
-    setIsFullscreen(false)
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
-    }
-    
-    localStorage.removeItem(`mockTest_${test._id}`)
-    
-    // Save to DB
-    await submitTestScore(test._id, finalScore, test.questions.length, sysInfo, violations, answers)
   }
 
   const formatTime = (seconds: number) => {
@@ -530,11 +597,36 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
     <div ref={playerRef} className="bg-slate-50 dark:bg-slate-950 flex-1 flex flex-col h-full w-full relative select-none">
       
       {/* FULLSCREEN LOADING SEQUENCE */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-white z-[200]">
+      {(isLoading || isSubmitting) && (
+        <div className="absolute inset-0 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center text-white z-[200]">
            <Loader2 className="w-16 h-16 animate-spin text-indigo-500 mb-6" />
-           <h2 className="text-2xl font-bold animate-pulse text-indigo-100">Initializing Exam Environment...</h2>
-           <p className="text-slate-400 mt-2">Securing session and loading questions</p>
+           <h2 className="text-2xl font-bold animate-pulse text-indigo-100">
+             {isSubmitting ? 'Saving & Submitting Test...' : 'Initializing Exam Environment...'}
+           </h2>
+           <p className="text-slate-400 mt-2">
+             {isSubmitting ? 'Securing your responses, please wait' : 'Securing session and loading questions'}
+           </p>
+        </div>
+      )}
+
+      {/* SUBMIT ERROR BANNER */}
+      {submitError && !isFinished && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[180] w-[92%] max-w-lg bg-red-50 dark:bg-red-950 border-2 border-red-500 text-red-800 dark:text-red-200 rounded-xl p-4 shadow-2xl flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-sm">Submission Failed</p>
+              <p className="text-xs opacity-90">{submitError}</p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => handleSubmitTest(true)}
+            disabled={isSubmitting}
+            className="bg-red-600 hover:bg-red-700 text-white shrink-0"
+          >
+            Retry Submit
+          </Button>
         </div>
       )}
 
@@ -954,8 +1046,8 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
                 </Button>
                 
                 {currentQuestionIndex === test.questions.length - 1 ? (
-                  <Button onClick={handleSubmitTest} className="gap-1.5 sm:gap-2 bg-green-600 hover:bg-green-700 text-white px-5 sm:px-8">
-                    <CheckCircle2 className="w-4 h-4" /> Submit
+                  <Button onClick={() => handleSubmitTest(false)} disabled={isSubmitting} className="gap-1.5 sm:gap-2 bg-green-600 hover:bg-green-700 text-white px-5 sm:px-8">
+                    <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? 'Submitting...' : 'Submit'}
                   </Button>
                 ) : (
                   <Button 
@@ -1025,8 +1117,8 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
                 </div>
                 
                 <div className="mt-auto pt-8">
-                   <Button onClick={handleSubmitTest} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
-                     Submit Final Test
+                   <Button onClick={() => handleSubmitTest(false)} disabled={isSubmitting} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
+                     {isSubmitting ? 'Submitting...' : 'Submit Final Test'}
                    </Button>
                 </div>
               </div>

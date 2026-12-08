@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { generateWithGeminiFallback } from '@/lib/gemini-client'
 
 export async function POST(req: Request) {
   try {
@@ -8,35 +9,18 @@ export async function POST(req: Request) {
     }
 
     // 1. Try Gemini AI if API key is present
-    const geminiKey = process.env.GEMINI_API_KEY
+    const geminiKey = (process.env.GEMINI_API_KEY?.trim() || '').replace(/^["']+|["']+$/g, '')
     if (geminiKey) {
       try {
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: message }] }]
-            })
-          }
-        )
-        const geminiData = await geminiRes.json()
-        
-        if (!geminiRes.ok) {
-          // If the key is invalid or request fails, return the error directly
-          return NextResponse.json({ 
-            text: `⚠️ Gemini API Error: ${geminiData.error?.message || 'Invalid API Key or Bad Request'}\n\nPlease check the GEMINI_API_KEY in your .env file!`,
-            source: 'error'
-          })
-        }
-
-        if (geminiData.candidates && geminiData.candidates.length > 0) {
-          const aiResponse = geminiData.candidates[0].content.parts[0].text
-          return NextResponse.json({ text: aiResponse, source: 'ai' })
+        const result = await generateWithGeminiFallback(geminiKey, {
+          parts: [{ text: message }],
+          temperature: 0.4,
+        })
+        if (result.text) {
+          return NextResponse.json({ text: result.text, source: 'ai' })
         }
       } catch (e) {
-        console.error("Gemini API failed, falling back to Wikipedia", e)
+        console.error('Gemini API failed, falling back to Wikipedia', e)
       }
     }
 

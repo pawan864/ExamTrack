@@ -26,4 +26,7 @@ const SubmissionSchema = new mongoose.Schema({
   timestamps: true
 })
 
+SubmissionSchema.index({ assessmentId: 1, studentId: 1, status: 1 })
+SubmissionSchema.index({ studentId: 1, status: 1 })
+
 export default mongoose.models.Submission || mongoose.model('Submission', SubmissionSchema)

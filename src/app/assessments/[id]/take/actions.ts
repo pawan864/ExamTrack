@@ -12,38 +12,60 @@ export async function submitExam(assessmentId: string, answers: Record<string, n
 
   await dbConnect()
   
-  const assessment = await Assessment.findById(assessmentId)
+  const assessment = await Assessment.findById(assessmentId).select('questions').lean()
   if (!assessment) throw new Error('Assessment not found')
 
-  // Find the in-progress submission
-  const submission = await Submission.findOne({
-    assessmentId,
-    studentId: session.userId,
-    status: 'In Progress'
-  })
-
-  if (!submission) throw new Error('No active submission found')
-
-  // Auto-grade
+  // Auto-grade cleanly
   let score = 0
   let totalMarks = 0
 
-  assessment.questions.forEach((q: any, index: number) => {
-    totalMarks += q.marks
+  ;(assessment.questions || []).forEach((q: any, index: number) => {
+    const qMarks = q.marks || 1
+    totalMarks += qMarks
     const studentAnswer = answers[index.toString()]
     if (studentAnswer !== undefined && studentAnswer === q.correctOptionIndex) {
-      score += q.marks
+      score += qMarks
     }
   })
 
-  submission.answers = answers
-  submission.score = score
-  submission.totalMarks = totalMarks
-  submission.status = 'Submitted'
-  submission.submittedAt = new Date()
-  submission.violations = violations
+  // Atomic update prevents duplicate submits and VersionError races under high load
+  const updatedSubmission = await Submission.findOneAndUpdate(
+    {
+      assessmentId,
+      studentId: session.userId,
+      status: 'In Progress',
+    },
+    {
+      $set: {
+        answers,
+        score,
+        totalMarks,
+        status: 'Submitted',
+        submittedAt: new Date(),
+        violations,
+      },
+    },
+    { new: true, lean: true }
+  )
 
-  await submission.save()
+  if (!updatedSubmission) {
+    // Idempotent check: if already submitted (e.g. double click or retry), return existing result
+    const alreadySubmitted = await Submission.findOne({
+      assessmentId,
+      studentId: session.userId,
+      status: { $in: ['Submitted', 'Graded'] },
+    }).lean()
+
+    if (alreadySubmitted) {
+      return {
+        success: true,
+        score: alreadySubmitted.score ?? score,
+        totalMarks: alreadySubmitted.totalMarks ?? totalMarks,
+      }
+    }
+
+    throw new Error('No active submission found')
+  }
 
   revalidatePath('/results')
   revalidatePath('/assessments')
@@ -57,19 +79,22 @@ export async function syncProgress(assessmentId: string, answers: Record<string,
 
   await dbConnect()
 
-  const submission = await Submission.findOne({
-    assessmentId,
-    studentId: session.userId,
-    status: 'In Progress'
-  })
+  const result = await Submission.updateOne(
+    {
+      assessmentId,
+      studentId: session.userId,
+      status: 'In Progress',
+    },
+    {
+      $set: {
+        answers,
+        timeLeft,
+        violations,
+      },
+    }
+  )
 
-  if (!submission) return { error: 'No active submission found' }
-
-  submission.answers = answers
-  submission.timeLeft = timeLeft
-  submission.violations = violations
-
-  await submission.save()
+  if (result.matchedCount === 0) return { error: 'No active submission found' }
 
   return { success: true }
 }

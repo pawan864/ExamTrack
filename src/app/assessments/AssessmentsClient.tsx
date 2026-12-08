@@ -7,12 +7,16 @@ import { Button } from '@/components/ui/button'
 import { FileText, Clock, Play, CheckCircle2 } from 'lucide-react'
 
 export default function AssessmentsClient({ assessments, submissions }: { assessments: any[], submissions: any[] }) {
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000)
+    const hasFuture = assessments.some(
+      (a: any) => a.scheduledFor && new Date(a.scheduledFor).getTime() > Date.now()
+    )
+    if (!hasFuture) return
+    const interval = setInterval(() => setNow(Date.now()), 15000)
     return () => clearInterval(interval)
-  }, [])
+  }, [assessments])
 
   const submissionMap = new Map()
   submissions.forEach(sub => {

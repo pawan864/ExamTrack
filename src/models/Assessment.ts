@@ -25,4 +25,7 @@ const AssessmentSchema = new mongoose.Schema({
   timestamps: true
 })
 
+AssessmentSchema.index({ status: 1, createdAt: -1 })
+AssessmentSchema.index({ facultyId: 1, createdAt: -1 })
+
 export default mongoose.models.Assessment || mongoose.model('Assessment', AssessmentSchema)

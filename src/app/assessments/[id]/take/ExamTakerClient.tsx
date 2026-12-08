@@ -39,6 +39,9 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
   const [savedStateLoaded, setSavedStateLoaded] = useState(false)
   const [isResuming, setIsResuming] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const isSubmittingRef = useRef(false)
   const [preTestStage, setPreTestStage] = useState<'fullscreen-prompt' | 'env-check' | 'guidelines'>('fullscreen-prompt')
   const [agreedToRules, setAgreedToRules] = useState(false)
   
@@ -68,90 +71,97 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
     let detectedOs = "Unknown"
     const ua = navigator.userAgent
     if (ua.indexOf("Win") !== -1) detectedOs = "Windows"
-    if (ua.indexOf("Mac") !== -1) detectedOs = "MacOS"
-    if (ua.indexOf("Linux") !== -1) detectedOs = "Linux"
+    else if (ua.indexOf("Android") !== -1) detectedOs = "Android"
+    else if (ua.indexOf("iPhone") !== -1 || ua.indexOf("iPad") !== -1) detectedOs = "iOS"
+    else if (ua.indexOf("Mac") !== -1) detectedOs = "MacOS"
+    else if (ua.indexOf("Linux") !== -1) detectedOs = "Linux"
     const winMatch = ua.match(/Windows NT (\d+\.\d+)/)
     if (winMatch) {
-        if (winMatch[1] === '10.0') detectedOs = "Windows 10/11"
-        else if (winMatch[1] === '6.3') detectedOs = "Windows 8.1"
-        else if (winMatch[1] === '6.2') detectedOs = "Windows 8"
-        else if (winMatch[1] === '6.1') detectedOs = "Windows 7"
+      if (winMatch[1] === '10.0') detectedOs = "Windows 10/11"
+      else if (winMatch[1] === '6.3') detectedOs = "Windows 8.1"
+      else if (winMatch[1] === '6.2') detectedOs = "Windows 8"
+      else if (winMatch[1] === '6.1') detectedOs = "Windows 7"
     }
     setSysInfo(p => ({ ...p, os: detectedOs }))
-    setEnvChecks(p => ({ ...p, os: 'passed', ip: 'checking' }))
-    
-    // 3. Real-Time IP Fetch
-    try {
-      const res = await fetch('https://api.ipify.org?format=json')
-      if (res.ok) {
-        const data = await res.json()
-        setSysInfo(p => ({ ...p, ip: data.ip || 'Unknown' }))
-        setEnvChecks(p => ({ ...p, ip: 'passed', location: 'checking' }))
-      } else {
-        throw new Error('IP Fetch Failed')
+
+    // 5. System / Browser Security (evaluate synchronously without stale state)
+    const isSecure = window.isSecureContext || window.location.hostname === 'localhost'
+    setEnvChecks(p => ({
+      ...p,
+      os: 'passed',
+      ip: 'checking',
+      location: 'checking',
+      system: isSecure ? 'passed' : 'failed',
+      media: isSecure ? 'checking' : 'failed',
+    }))
+
+    // Run IP, Geolocation, and Media checks concurrently with short timeouts so pre-test never hangs
+    const ipPromise = (async () => {
+      try {
+        const res = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(2500) })
+        if (res.ok) {
+          const data = await res.json()
+          setSysInfo(p => ({ ...p, ip: data.ip || 'Verified' }))
+        } else {
+          setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
+        }
+      } catch {
+        setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
+      } finally {
+        setEnvChecks(p => ({ ...p, ip: 'passed' }))
       }
-    } catch (e) {
-      setSysInfo(p => ({ ...p, ip: 'Hidden/Blocked' }))
-      setEnvChecks(p => ({ ...p, ip: 'passed', location: 'checking' }))
-    }
-    
-    // 4. Real-Time GPS Location (Browser API)
-    const getLocation = () => new Promise<void>((resolve) => {
+    })()
+
+    const locationPromise = new Promise<void>((resolve) => {
       if (!('geolocation' in navigator)) {
         setSysInfo(p => ({ ...p, location: 'Unsupported' }))
         setEnvChecks(p => ({ ...p, location: 'failed' }))
         resolve()
         return
       }
-      
+
       navigator.geolocation.getCurrentPosition(
         async (position) => {
           const { latitude, longitude } = position.coords
           try {
-            // Reverse Geocode for City/Country
-            const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`)
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+              { signal: AbortSignal.timeout(2500) }
+            )
             const geoData = await geoRes.json()
             const city = geoData.address?.city || geoData.address?.town || geoData.address?.state
             const country = geoData.address?.country
-            setSysInfo(p => ({ ...p, location: city && country ? `${city}, ${country}` : `Lat: ${latitude.toFixed(2)}, Lng: ${longitude.toFixed(2)}` }))
-          } catch(e) {
+            setSysInfo(p => ({
+              ...p,
+              location: city && country ? `${city}, ${country}` : `Lat: ${latitude.toFixed(2)}, Lng: ${longitude.toFixed(2)}`,
+            }))
+          } catch {
             setSysInfo(p => ({ ...p, location: `Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}` }))
           }
           setEnvChecks(p => ({ ...p, location: 'passed' }))
           resolve()
         },
-        (error) => {
+        () => {
           setSysInfo(p => ({ ...p, location: 'Permission Denied' }))
           setEnvChecks(p => ({ ...p, location: 'failed' }))
           resolve()
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
       )
     })
-    
-    await getLocation()
-    
-    // 5. System / Browser Security
-    setEnvChecks(p => ({ ...p, system: 'checking' }))
-    // Perform a quick real-time window property check
-    const isSecure = window.isSecureContext
-    if (!isSecure && window.location.hostname !== 'localhost') {
-       setEnvChecks(p => ({ ...p, system: 'failed' }))
-    } else {
-       setEnvChecks(p => ({ ...p, system: 'passed', media: 'checking' }))
-    }
-    
-    // 6. Real-Time Media (Camera & Mic)
-    if (envChecks.system !== 'failed') {
+
+    const mediaPromise = (async () => {
+      if (!isSecure) return
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
         stream.getTracks().forEach(track => track.stop())
         setEnvChecks(p => ({ ...p, media: 'passed' }))
-      } catch (err) {
+      } catch {
         setEnvChecks(p => ({ ...p, media: 'failed' }))
       }
-    }
-    
+    })()
+
+    await Promise.all([ipPromise, locationPromise, mediaPromise])
   }, [])
 
   useEffect(() => {
@@ -185,32 +195,63 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
 
   const [violations, setViolations] = useState(initialState?.violations || { tabSwitches: 0, fullscreenExits: 0 })
 
-  // Save State dynamically to localStorage
-  useEffect(() => {
-    if (hasStarted && !isFinished && !isLoading) {
-      localStorage.setItem(`mockTest_${assessment._id}`, JSON.stringify({
-        answers,
-        timeLeft,
-        currentQuestionIndex,
-        violations
-      }))
-    }
-  }, [answers, timeLeft, currentQuestionIndex, violations, hasStarted, isFinished, isLoading, assessment._id])
-
-  // Sync state to Database every 15 seconds
+  // Sync state refs for non-blocking background persistence
   const answersRef = useRef(answers)
   const timeLeftRef = useRef(timeLeft)
   const violationsRef = useRef(violations)
+  const currentIdxRef = useRef(currentQuestionIndex)
   
   useEffect(() => { answersRef.current = answers }, [answers])
   useEffect(() => { timeLeftRef.current = timeLeft }, [timeLeft])
   useEffect(() => { violationsRef.current = violations }, [violations])
+  useEffect(() => { currentIdxRef.current = currentQuestionIndex }, [currentQuestionIndex])
 
+  // Save State immediately when answers/question/violations change (avoids 1-second localStorage thrashing)
+  useEffect(() => {
+    if (hasStarted && !isFinished && !isLoading) {
+      try {
+        localStorage.setItem(`mockTest_${assessment._id}`, JSON.stringify({
+          answers,
+          timeLeft: timeLeftRef.current,
+          currentQuestionIndex,
+          violations
+        }))
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }, [answers, currentQuestionIndex, violations, hasStarted, isFinished, isLoading, assessment._id])
+
+  // Periodic local checkpoint every 10s + beforeunload flush
   useEffect(() => {
     if (!hasStarted || isFinished || isLoading) return
+    const saveSnapshot = () => {
+      try {
+        localStorage.setItem(`mockTest_${assessment._id}`, JSON.stringify({
+          answers: answersRef.current,
+          timeLeft: timeLeftRef.current,
+          currentQuestionIndex: currentIdxRef.current,
+          violations: violationsRef.current
+        }))
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    const localTimer = setInterval(saveSnapshot, 10000)
+    window.addEventListener('beforeunload', saveSnapshot)
+    return () => {
+      clearInterval(localTimer)
+      window.removeEventListener('beforeunload', saveSnapshot)
+    }
+  }, [hasStarted, isFinished, isLoading, assessment._id])
+
+  // Sync state to Database with jittered interval (20-25s) to avoid 50-user thundering herd spikes
+  useEffect(() => {
+    if (!hasStarted || isFinished || isLoading) return
+    const jitteredIntervalMs = 20000 + Math.floor(Math.random() * 5000)
     const syncTimer = setInterval(() => {
       syncProgress(assessment._id, answersRef.current, timeLeftRef.current, violationsRef.current).catch(e => console.error('Failed to sync progress:', e))
-    }, 15000)
+    }, jitteredIntervalMs)
     return () => clearInterval(syncTimer)
   }, [hasStarted, isFinished, isLoading, assessment._id])
 
@@ -262,6 +303,47 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
     }
   }, [hasStarted, isFinished, isLoading])
 
+  const handleSubmitTest = useCallback(async (autoSubmit = false) => {
+    if (isSubmittingRef.current) return
+    if (!autoSubmit && !confirm('Are you sure you want to submit your assessment?')) return
+
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
+    setSubmitError(null)
+
+    const latestAnswers = answersRef.current
+    const latestViolations = violationsRef.current
+
+    let lastError: any = null
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, 400 * attempt))
+        }
+        const result = await submitExam(assessment._id, latestAnswers, latestViolations)
+        if (result.success) {
+          setScore(result.score)
+          setIsFinished(true)
+          setIsFullscreen(false)
+          if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {})
+          }
+          localStorage.removeItem(`mockTest_${assessment._id}`)
+          isSubmittingRef.current = false
+          setIsSubmitting(false)
+          return
+        }
+      } catch (e: any) {
+        lastError = e
+        console.error(`Submit attempt ${attempt + 1} failed:`, e)
+      }
+    }
+
+    isSubmittingRef.current = false
+    setIsSubmitting(false)
+    setSubmitError(lastError?.message || 'Network/server busy while submitting. Please click Retry Submit.')
+  }, [assessment._id])
+
   // Timer Logic
   useEffect(() => {
     if (!hasStarted || isFinished || isPaused || !isFullscreen || isLoading) return
@@ -269,14 +351,14 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
       setTimeLeft((prev: number) => {
         if (prev <= 1) {
           clearInterval(timer)
-          handleSubmitTest()
+          handleSubmitTest(true)
           return 0
         }
         return prev - 1
       })
     }, 1000)
     return () => clearInterval(timer)
-  }, [hasStarted, isFinished, isPaused, isFullscreen, isLoading])
+  }, [hasStarted, isFinished, isPaused, isFullscreen, isLoading, handleSubmitTest])
 
   const startLoadingSequence = () => {
     setIsLoading(true)
@@ -285,7 +367,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
       setHasStarted(true)
       setIsPaused(false)
       setTabViolation(false)
-    }, 5000) // 5 seconds loading delay
+    }, 800)
   }
 
   const handleStartOrResume = () => {
@@ -319,28 +401,6 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
 
   const handleSelectAnswer = (optIndex: number) => {
     setAnswers(prev => ({ ...prev, [currentQuestionIndex]: optIndex }))
-  }
-
-  const handleSubmitTest = async () => {
-    if (!confirm('Are you sure you want to submit your assessment?')) return
-    
-    setIsFinished(true)
-    setIsFullscreen(false)
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
-    }
-    
-    localStorage.removeItem(`mockTest_${assessment._id}`)
-    
-    // Save to DB and get autograded score
-    try {
-      const result = await submitExam(assessment._id, answers, violations)
-      if (result.success) {
-        setScore(result.score)
-      }
-    } catch (e) {
-      console.error(e)
-    }
   }
 
   const formatTime = (seconds: number) => {
@@ -390,11 +450,36 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
     <div ref={playerRef} className="bg-slate-50 dark:bg-slate-950 flex-1 flex flex-col h-full w-full relative select-none">
       
       {/* FULLSCREEN LOADING SEQUENCE */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-white z-[200]">
+      {(isLoading || isSubmitting) && (
+        <div className="absolute inset-0 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center text-white z-[200]">
            <Loader2 className="w-16 h-16 animate-spin text-indigo-500 mb-6" />
-           <h2 className="text-2xl font-bold animate-pulse text-indigo-100">Initializing Exam Environment...</h2>
-           <p className="text-slate-400 mt-2">Securing session and loading questions</p>
+           <h2 className="text-2xl font-bold animate-pulse text-indigo-100">
+             {isSubmitting ? 'Saving & Submitting Assessment...' : 'Initializing Exam Environment...'}
+           </h2>
+           <p className="text-slate-400 mt-2">
+             {isSubmitting ? 'Securing your responses, please wait' : 'Securing session and loading questions'}
+           </p>
+        </div>
+      )}
+
+      {/* SUBMIT ERROR BANNER */}
+      {submitError && !isFinished && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[180] w-[92%] max-w-lg bg-red-50 dark:bg-red-950 border-2 border-red-500 text-red-800 dark:text-red-200 rounded-xl p-4 shadow-2xl flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-sm">Submission Failed</p>
+              <p className="text-xs opacity-90">{submitError}</p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => handleSubmitTest(true)}
+            disabled={isSubmitting}
+            className="bg-red-600 hover:bg-red-700 text-white shrink-0"
+          >
+            Retry Submit
+          </Button>
         </div>
       )}
 
@@ -437,9 +522,9 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
           <div className="m-auto bg-white dark:bg-slate-900 rounded-2xl p-8 max-w-lg w-full shadow-xl border border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-4 mb-6">
               <button 
-                onClick={() => router.push('/mock-tests')}
+                onClick={() => router.push('/assessments')}
                 className="p-2 -ml-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
-                title="Back to Dashboard"
+                title="Back to Assessments"
               >
                 <ArrowLeft className="w-5 h-5 text-slate-500" />
               </button>
@@ -585,7 +670,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
               <div className="flex flex-wrap gap-4">
                 <span className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-3 py-1 rounded-full text-sm font-bold border border-slate-200 dark:border-slate-700">{formattedDate}</span>
                 <span className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-sm font-bold">{assessment.questions.length} Questions</span>
-                <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-sm font-bold">{formatTime(assessment.questions.length * 60)} Time Limit</span>
+                <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-sm font-bold">{formatTime((assessment.durationMinutes || assessment.questions.length) * 60)} Time Limit</span>
                 <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm font-bold">Strict Anti-Cheat Enabled</span>
               </div>
             </div>
@@ -726,10 +811,10 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
                   if (document.fullscreenElement) {
                     await document.exitFullscreen().catch(() => {})
                   }
-                  router.push('/mock-tests')
+                  router.push('/assessments')
                 }} 
                 className="flex items-center justify-center gap-1 sm:gap-2 text-red-100 hover:text-white bg-red-500/20 hover:bg-red-500 border border-red-500/50 rounded-md px-2 sm:px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 hover:shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all active:scale-95 cursor-pointer"
-                title="Pause and Exit to Dashboard"
+                title="Pause and Exit to Assessments"
               >
                 <LogOut className="w-4 h-4" /> <span className="hidden sm:inline">Exit</span>
               </button>
@@ -785,7 +870,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
                         if (document.fullscreenElement) {
                           await document.exitFullscreen().catch(() => {})
                         }
-                        router.push('/mock-tests')
+                        router.push('/assessments')
                       }} 
                       className="w-full gap-2 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
@@ -866,8 +951,8 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
                 </Button>
                 
                 {currentQuestionIndex === assessment.questions.length - 1 ? (
-                  <Button onClick={handleSubmitTest} className="gap-2 bg-green-600 hover:bg-green-700 text-white px-8">
-                    <CheckCircle2 className="w-4 h-4" /> Submit
+                  <Button onClick={() => handleSubmitTest(false)} disabled={isSubmitting} className="gap-2 bg-green-600 hover:bg-green-700 text-white px-8">
+                    <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? 'Submitting...' : 'Submit'}
                   </Button>
                 ) : (
                   <Button 
@@ -937,8 +1022,8 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
                 </div>
                 
                 <div className="mt-auto pt-8">
-                   <Button onClick={handleSubmitTest} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
-                     Submit Final assessment
+                   <Button onClick={() => handleSubmitTest(false)} disabled={isSubmitting} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-lg hover:shadow-xl transition-all">
+                     {isSubmitting ? 'Submitting...' : 'Submit Final assessment'}
                    </Button>
                 </div>
               </div>

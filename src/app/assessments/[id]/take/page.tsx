@@ -10,25 +10,27 @@ import { AlertCircle } from 'lucide-react'
 export default async function TakeExamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   
-  await dbConnect()
   const session = await getSession()
   if (!session?.userId) redirect('/login')
 
-  const student = await User.findById(session.userId).lean()
+  await dbConnect()
+
+  const [student, assessment, existingSubmission] = await Promise.all([
+    User.findById(session.userId).select('name uniqueId').lean(),
+    Assessment.findById(id).lean(),
+    Submission.findOne({
+      assessmentId: id,
+      studentId: session.userId,
+    }).lean(),
+  ])
+
   const studentName = student?.name || 'Student'
   const studentUniqueId = student?.uniqueId || student?._id?.toString()
 
-  const assessment = await Assessment.findById(id).lean()
   if (!assessment) return <div>Assessment not found</div>
 
   // Check if already submitted
-  const existingSubmission = await Submission.findOne({
-    assessmentId: id,
-    studentId: session.userId,
-    status: 'Submitted'
-  }).lean()
-
-  if (existingSubmission) {
+  if (existingSubmission?.status === 'Submitted' || existingSubmission?.status === 'Graded') {
     return (
       <div className="max-w-3xl mx-auto mt-10">
         <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-6 flex items-start">
@@ -61,22 +63,28 @@ export default async function TakeExamPage({ params }: { params: Promise<{ id: s
     )
   }
 
-  // Create In Progress submission if it doesn't exist
-  let activeSubmission = await Submission.findOne({
-    assessmentId: id,
-    studentId: session.userId,
-    status: 'In Progress'
-  })
-
-  if (!activeSubmission) {
-    const totalMarks = assessment.questions.reduce((sum: number, q: any) => sum + (q.marks || 1), 0)
-    activeSubmission = await Submission.create({
-      assessmentId: id,
-      studentId: session.userId,
-      totalMarks: totalMarks,
-      status: 'In Progress'
-    })
-  }
+  // Atomically get or create In Progress submission without duplicate race conditions
+  const totalMarks = assessment.questions.reduce((sum: number, q: any) => sum + (q.marks || 1), 0)
+  const activeSubmission =
+    existingSubmission ||
+    (await Submission.findOneAndUpdate(
+      {
+        assessmentId: id,
+        studentId: session.userId,
+        status: 'In Progress',
+      },
+      {
+        $setOnInsert: {
+          assessmentId: id,
+          studentId: session.userId,
+          totalMarks,
+          status: 'In Progress',
+          answers: {},
+          violations: { tabSwitches: 0, fullscreenExits: 0 },
+        },
+      },
+      { upsert: true, new: true, lean: true }
+    ))
 
   // Sanitize assessment to remove correctOptionIndex before passing to client!
   const sanitizedQuestions = assessment.questions.map((q: any) => ({
