@@ -118,7 +118,13 @@ export default function UserTableClient({
     setLoadingId(userId)
     try {
       await updateUserRole(userId, newRole)
-      setUsers((prev) => prev.map((u) => (u._id === userId ? { ...u, role: newRole } : u)))
+      setUsers((prev) =>
+        prev.map((u) =>
+          u._id === userId
+            ? { ...u, role: newRole, originalRole: u.originalRole || u.role }
+            : u
+        )
+      )
       router.refresh()
     } catch (e: any) {
       alert(e?.message || 'Error updating role')
@@ -340,16 +346,50 @@ export default function UserTableClient({
                     )}
                   </td>
                   <td className="px-6 py-4">
-                    <select
-                      disabled={isSelf}
-                      value={user.role}
-                      onChange={(e) => handleRoleChange(user._id, e.target.value)}
-                      className="bg-transparent border border-slate-200 dark:border-slate-700 rounded text-xs px-2 py-1 outline-none focus:border-indigo-500 disabled:opacity-50"
-                    >
-                      <option value="student">Student</option>
-                      <option value="faculty">Faculty</option>
-                      <option value="admin">Admin</option>
-                    </select>
+                    {(() => {
+                      const originalRole = user.originalRole || user.role
+                      const roleChanged = user.role !== originalRole
+                      return (
+                        <div>
+                          <select
+                            disabled={isSelf}
+                            value={user.role}
+                            onChange={(e) => handleRoleChange(user._id, e.target.value)}
+                            className={`bg-transparent border rounded text-xs px-2 py-1 outline-none focus:border-indigo-500 disabled:opacity-50 ${
+                              roleChanged
+                                ? 'border-indigo-300 dark:border-indigo-700 font-semibold'
+                                : 'border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {(['student', 'faculty', 'admin'] as const).map((opt) => {
+                              const isOrig = originalRole === opt
+                              const label =
+                                opt === 'student' ? 'Student' : opt === 'faculty' ? 'Faculty' : 'Admin'
+                              return (
+                                <option
+                                  key={opt}
+                                  value={opt}
+                                  className={isOrig ? 'text-red-600 font-bold bg-red-50' : ''}
+                                  style={
+                                    isOrig
+                                      ? { color: '#dc2626', fontWeight: 700, backgroundColor: '#fef2f2' }
+                                      : undefined
+                                  }
+                                >
+                                  {label}
+                                  {isOrig ? ' (User Role)' : ''}
+                                </option>
+                              )
+                            })}
+                          </select>
+                          {roleChanged && (
+                            <div className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                              User Role: <span className="capitalize">{originalRole}</span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </td>
                   <td className="px-6 py-4">
                     {user.role === 'student' ? (
@@ -550,10 +590,36 @@ export default function UserTableClient({
                       onChange={(e) => setEditRole(e.target.value as any)}
                       className="w-full h-10 border border-slate-200 dark:border-slate-700 rounded-md px-3 text-sm outline-none bg-white dark:bg-slate-800 disabled:opacity-60"
                     >
-                      <option value="student">Student</option>
-                      <option value="faculty">Faculty</option>
-                      <option value="admin">Admin</option>
+                      {(['student', 'faculty', 'admin'] as const).map((opt) => {
+                        const orig = editingUser.originalRole || editingUser.role
+                        const isOrig = orig === opt
+                        const label =
+                          opt === 'student' ? 'Student' : opt === 'faculty' ? 'Faculty' : 'Admin'
+                        return (
+                          <option
+                            key={opt}
+                            value={opt}
+                            className={isOrig ? 'text-red-600 font-bold bg-red-50' : ''}
+                            style={
+                              isOrig
+                                ? { color: '#dc2626', fontWeight: 700, backgroundColor: '#fef2f2' }
+                                : undefined
+                            }
+                          >
+                            {label}
+                            {isOrig ? ' (User Role)' : ''}
+                          </option>
+                        )
+                      })}
                     </select>
+                    {(editingUser.originalRole || editingUser.role) !== editRole && (
+                      <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        User&apos;s original role:{' '}
+                        <span className="capitalize">
+                          {editingUser.originalRole || editingUser.role}
+                        </span>
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">

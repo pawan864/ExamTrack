@@ -32,6 +32,7 @@ function serializeAdminUser(u: any) {
     email: u.email || '',
     mobile: u.mobile || '',
     role: u.role || 'student',
+    originalRole: u.originalRole || u.role || 'student',
     status: u.status || 'active',
     needsPasswordChange: Boolean(u.needsPasswordChange),
     profilePhoto: u.profilePhoto || '',
@@ -93,7 +94,16 @@ export async function updateUserRole(userId: string, newRole: string) {
   const adminId = await requireAdmin()
   if (userId === adminId && newRole !== 'admin') throw new Error('Cannot demote yourself')
 
-  await User.findByIdAndUpdate(userId, { role: newRole })
+  const existing = await User.findById(userId).select('role originalRole').lean()
+  if (!existing) throw new Error('User not found')
+
+  const originalRole = existing.originalRole || existing.role
+  await User.findByIdAndUpdate(userId, {
+    $set: {
+      role: newRole,
+      originalRole,
+    },
+  })
 
   revalidatePath('/admin/users')
 }
@@ -179,6 +189,7 @@ export async function updateCompleteUserProfile(userId: string, data: any) {
     const setFields: Record<string, unknown> = {
       name,
       role: nextRole,
+      originalRole: existing.originalRole || existing.role,
       status: nextStatus,
       mobile: String(data.mobile || '').trim(),
       profilePhoto: String(data.profilePhoto || '').trim(),
@@ -292,6 +303,7 @@ export async function createUserByAdmin(data: any) {
       ...(mobile ? { mobile } : {}),
       password: hashedPassword,
       role,
+      originalRole: role,
       status: 'active',
       section: String(data.section || '').trim(),
       batch: String(data.batch || '').trim(),

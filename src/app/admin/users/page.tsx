@@ -33,6 +33,7 @@ export default async function AdminUsersPage({
     email: u.email || '',
     mobile: u.mobile || '',
     role: u.role || 'student',
+    originalRole: u.originalRole || u.role || 'student',
     status: u.status || 'active',
     needsPasswordChange: Boolean(u.needsPasswordChange),
     profilePhoto: u.profilePhoto || '',

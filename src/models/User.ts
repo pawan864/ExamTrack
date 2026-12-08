@@ -6,6 +6,7 @@ const UserSchema = new mongoose.Schema({
   mobile: { type: String, sparse: true },
   password: { type: String, required: true },
   role: { type: String, enum: ['student', 'faculty', 'admin'], default: 'student' },
+  originalRole: { type: String, enum: ['student', 'faculty', 'admin'] },
   facultyId: { type: String, sparse: true, unique: true }, // custom login ID for faculty
   adminId: { type: String, sparse: true, unique: true }, // custom login ID for admin
   status: { type: String, enum: ['active', 'blocked'], default: 'active' },
@@ -38,6 +39,9 @@ const UserSchema = new mongoose.Schema({
 
 UserSchema.pre('save', async function () {
   if (this.isNew) {
+    if (!this.originalRole) {
+      this.originalRole = this.role
+    }
     if (this.role === 'student' && !this.studentId) {
       // Generate a unique 6-digit student ID
       this.studentId = 'STU' + Math.floor(100000 + Math.random() * 900000).toString()
