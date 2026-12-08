@@ -286,9 +286,12 @@ export default function ContactAdministratorPage() {
                     setIdentifier(e.target.value)
                     if (formErrors.identifier) setFormErrors((p) => ({ ...p, identifier: undefined }))
                   }}
-                  placeholder={role === "student" ? "Enter your email address" : "e.g. FAC1024 or faculty@college.edu"}
+                  placeholder={role === "student" ? "Enter your registered email" : "e.g. FAC1024 or faculty@college.edu"}
                   className="h-11 bg-white dark:bg-slate-950"
                 />
+                <p className="text-[11px] text-slate-400">
+                  Verified automatically against registered {role === "student" ? "Student Email" : "Faculty ID / Email"} records.
+                </p>
                 {formErrors.identifier && (
                   <p className="text-xs text-red-500 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {formErrors.identifier}

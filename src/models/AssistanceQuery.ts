@@ -4,6 +4,7 @@ const AssistanceQuerySchema = new mongoose.Schema(
   {
     ticketCode: { type: String, required: true, unique: true, index: true },
     role: { type: String, enum: ['student', 'faculty'], required: true, index: true },
+    verifiedUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     name: { type: String, required: true },
     identifier: { type: String, required: true },
     query: { type: String, required: true },

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import {
   CheckCircle2,
   Clock,
@@ -10,6 +11,7 @@ import {
   Send,
   ShieldCheck,
   Loader2,
+  UserCog,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -207,9 +209,18 @@ export default function SupportHelpClient({
                     </h3>
                   </div>
 
-                  <span className="text-xs text-slate-400">
-                    {new Date(item.createdAt).toLocaleString()}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href={`/admin/users?role=${item.role}&search=${encodeURIComponent(item.identifier)}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                    >
+                      <UserCog className="w-3.5 h-3.5" />
+                      Manage Profile
+                    </Link>
+                    <span className="text-xs text-slate-400">
+                      {new Date(item.createdAt).toLocaleString()}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">

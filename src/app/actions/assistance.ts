@@ -9,6 +9,10 @@ import { revalidatePath } from 'next/cache'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+function escapeRegex(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 async function generateUniqueFiveDigitCode(): Promise<string> {
   for (let attempt = 0; attempt < 25; attempt++) {
     const code = crypto.randomInt(10000, 100000).toString()
@@ -48,12 +52,41 @@ export async function submitAssistanceQuery(prevState: any, formData: FormData) 
   try {
     await dbConnect()
 
+    // Backend verification: ensure the student email or faculty ID/email belongs to a real account
+    const verifyQuery: any = { role }
+    if (identifier.includes('@')) {
+      verifyQuery.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    } else if (role === 'faculty') {
+      verifyQuery.$or = [{ facultyId: identifier }, { mobile: identifier }]
+    } else {
+      verifyQuery.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    }
+
+    const matchedUser = await User.findOne(verifyQuery)
+      .select('_id name email facultyId mobile role')
+      .lean()
+
+    if (!matchedUser) {
+      return {
+        error:
+          role === 'student'
+            ? 'No registered student account found with this email address. Query was not sent.'
+            : 'No registered faculty account found with this Faculty ID or email. Query was not sent.',
+      }
+    }
+
+    const verifiedIdentifier =
+      role === 'student'
+        ? matchedUser.email || identifier.toLowerCase()
+        : matchedUser.facultyId || matchedUser.email || identifier
+
     const ticketCode = await generateUniqueFiveDigitCode()
     const created = await AssistanceQuery.create({
       ticketCode,
       role,
+      verifiedUserId: matchedUser._id,
       name,
-      identifier: role === 'student' ? identifier.toLowerCase() : identifier,
+      identifier: verifiedIdentifier,
       query: queryText,
       status: 'Pending',
     })
