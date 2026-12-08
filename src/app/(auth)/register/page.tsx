@@ -1,17 +1,68 @@
 "use client"
 
-import { useActionState, useState, useEffect } from "react"
+import { useActionState, useState } from "react"
 import { register } from "../actions"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
-import { BookOpen, CheckCircle2, TrendingUp, ShieldCheck, ArrowLeft } from "lucide-react"
+import { BookOpen, CheckCircle2, TrendingUp, ShieldCheck, ArrowLeft, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { motion } from "framer-motion"
 
-export default function RegisterPage() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+export default function RegisterPage() {
   const [state, formAction, isPending] = useActionState(register as any, null as any)
+
+  const [name, setName] = useState("")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string
+    email?: string
+    password?: string
+    confirmPassword?: string
+  }>({})
+
+  const hasMinLen = password.length >= 8
+  const hasCaseMix = /[a-z]/.test(password) && /[A-Z]/.test(password)
+  const hasNumber = /\d/.test(password)
+
+  const validateFields = () => {
+    const nextErrors: {
+      name?: string
+      email?: string
+      password?: string
+      confirmPassword?: string
+    } = {}
+
+    if (name.trim().length < 2) {
+      nextErrors.name = "Full name must be at least 2 characters."
+    }
+    if (!EMAIL_REGEX.test(email.trim())) {
+      nextErrors.email = "Please enter a valid email address."
+    }
+    if (!hasMinLen || !hasCaseMix || !hasNumber) {
+      nextErrors.password = "Use 8+ chars with uppercase, lowercase, and a number."
+    }
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Please confirm your password."
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword = "Passwords do not match."
+    }
+
+    setFieldErrors(nextErrors)
+    return Object.keys(nextErrors).length === 0
+  }
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!validateFields()) {
+      e.preventDefault()
+    }
+  }
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="min-h-screen w-full overflow-x-clip flex bg-white dark:bg-slate-950">
@@ -40,29 +91,145 @@ export default function RegisterPage() {
             <p className="text-slate-500 dark:text-slate-400 text-sm">Join ExamTrack to manage and scale your testing environment effortlessly.</p>
           </motion.div>
 
-          <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 }} action={formAction} className="space-y-4">
+          <motion.form
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+            action={formAction}
+            onSubmit={handleSubmit}
+            noValidate
+            className="space-y-4"
+          >
             <div className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label htmlFor="name" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Full Name</Label>
-                <Input id="name" name="name" placeholder="John Doe" required className="bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800 h-11 rounded-xl" />
+                <Input
+                  id="name"
+                  name="name"
+                  placeholder="John Doe"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }))
+                  }}
+                  required
+                  className={`bg-slate-50 dark:bg-slate-900 h-11 rounded-xl ${fieldErrors.name ? "border-red-500 focus-visible:ring-red-500" : "border-slate-200 dark:border-slate-800"}`}
+                />
+                {fieldErrors.name && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.name}
+                  </p>
+                )}
               </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Email Address</Label>
-                <Input id="email" name="email" type="email" placeholder="m@example.com" required className="bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800 h-11 rounded-xl" />
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="m@example.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }))
+                  }}
+                  required
+                  className={`bg-slate-50 dark:bg-slate-900 h-11 rounded-xl ${fieldErrors.email ? "border-red-500 focus-visible:ring-red-500" : "border-slate-200 dark:border-slate-800"}`}
+                />
+                {fieldErrors.email && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.email}
+                  </p>
+                )}
               </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="password" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Password</Label>
-                <Input id="password" name="password" type="password" placeholder="Create a strong password" required className="bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800 h-11 rounded-xl" />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Create a strong password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }))
+                    }}
+                    required
+                    className={`bg-slate-50 dark:bg-slate-900 h-11 rounded-xl pr-11 ${fieldErrors.password ? "border-red-500 focus-visible:ring-red-500" : "border-slate-200 dark:border-slate-800"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {password.length > 0 && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] pt-0.5">
+                    <span className={hasMinLen ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-slate-400"}>
+                      {hasMinLen ? "✓" : "•"} 8+ chars
+                    </span>
+                    <span className={hasCaseMix ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-slate-400"}>
+                      {hasCaseMix ? "✓" : "•"} A-Z & a-z
+                    </span>
+                    <span className={hasNumber ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-slate-400"}>
+                      {hasNumber ? "✓" : "•"} Number
+                    </span>
+                  </div>
+                )}
+                {fieldErrors.password && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.password}
+                  </p>
+                )}
               </div>
-              
+
+              <div className="space-y-1.5">
+                <Label htmlFor="confirmPassword" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Confirm Password</Label>
+                <div className="relative">
+                  <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder="Confirm your password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value)
+                      if (fieldErrors.confirmPassword) setFieldErrors((p) => ({ ...p, confirmPassword: undefined }))
+                    }}
+                    required
+                    className={`bg-slate-50 dark:bg-slate-900 h-11 rounded-xl pr-11 ${fieldErrors.confirmPassword ? "border-red-500 focus-visible:ring-red-500" : "border-slate-200 dark:border-slate-800"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {fieldErrors.confirmPassword && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.confirmPassword}
+                  </p>
+                )}
+              </div>
 
               {state?.error && (
-                <div className="text-sm text-red-500 font-medium bg-red-50 p-3 rounded-lg border border-red-100">{state.error}</div>
+                <div className="text-sm text-red-600 dark:text-red-400 font-medium bg-red-50 dark:bg-red-950/40 p-3 rounded-lg border border-red-200 dark:border-red-900/50">
+                  {state.error}
+                </div>
               )}
             </div>
             
             <div className="pt-1">
-              <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 rounded-xl font-bold text-[15px] shadow-lg shadow-emerald-600/20 transition-all hover:-translate-y-0.5" type="submit" disabled={isPending}>
+              <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 rounded-xl font-bold text-[15px] shadow-lg shadow-emerald-600/20 transition-all hover:-translate-y-0.5 cursor-pointer" type="submit" disabled={isPending}>
                 {isPending ? "Creating account..." : "Get Started Now"}
               </Button>
             </div>

@@ -8,20 +8,47 @@ import { encrypt, decrypt } from '@/lib/auth'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const STRONG_PWD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/
+
+function escapeRegex(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 export async function register(prevState: any, formData: FormData) {
-  const name = formData.get('name') as string
-  const email = formData.get('email') as string
-  const password = formData.get('password') as string
+  const name = ((formData.get('name') as string) || '').trim()
+  const rawEmail = ((formData.get('email') as string) || '').trim()
+  const email = rawEmail.toLowerCase()
+  const password = (formData.get('password') as string) || ''
+  const confirmPassword = formData.get('confirmPassword') as string | null
   const role = 'student' // Only students can self-register
 
   if (!name || !email || !password) {
     return { error: 'All fields are required' }
   }
 
+  if (name.length < 2) {
+    return { error: 'Full name must be at least 2 characters' }
+  }
+
+  if (!EMAIL_REGEX.test(email)) {
+    return { error: 'Please enter a valid email address' }
+  }
+
+  if (!STRONG_PWD_REGEX.test(password)) {
+    return { error: 'Password must be at least 8 characters and include uppercase, lowercase, and a number' }
+  }
+
+  if (confirmPassword !== null && password !== confirmPassword) {
+    return { error: 'Passwords do not match' }
+  }
+
   try {
     await dbConnect()
 
-    const existingUser = await User.findOne({ email })
+    const existingUser = await User.findOne({
+      email: { $regex: new RegExp(`^${escapeRegex(email)}$`, 'i') },
+    })
     if (existingUser) {
       return { error: 'Email already in use' }
     }
@@ -55,12 +82,24 @@ export async function register(prevState: any, formData: FormData) {
 }
 
 export async function login(prevState: any, formData: FormData) {
-  const identifier = formData.get('identifier') as string
-  const password = formData.get('password') as string
+  const identifier = ((formData.get('identifier') as string) || '').trim()
+  const password = (formData.get('password') as string) || ''
   const requestedRole = (formData.get('role') as string) || 'student'
 
   if (!identifier || !password) {
     return { error: 'Login ID and password are required' }
+  }
+
+  if (!['student', 'faculty', 'admin'].includes(requestedRole)) {
+    return { error: 'Invalid portal role selected' }
+  }
+
+  if (requestedRole === 'student' && !EMAIL_REGEX.test(identifier)) {
+    return { error: 'Please enter a valid student email address' }
+  }
+
+  if (identifier.includes('@') && !EMAIL_REGEX.test(identifier)) {
+    return { error: 'Please enter a valid email address' }
   }
 
   let redirectUrl = '/dashboard'
@@ -70,13 +109,13 @@ export async function login(prevState: any, formData: FormData) {
 
     let query: any = { role: requestedRole }
     if (identifier.includes('@')) {
-      query.email = identifier
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier)}$`, 'i') }
     } else if (requestedRole === 'faculty') {
       query.$or = [{ facultyId: identifier }, { mobile: identifier }]
     } else if (requestedRole === 'admin') {
       query.adminId = identifier
     } else {
-      query.email = identifier
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier)}$`, 'i') }
     }
 
     const user = await User.findOne(query)
