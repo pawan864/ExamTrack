@@ -182,27 +182,84 @@ export async function clearCustomSession() {
   cookieStore.delete('session')
 }
 
-export async function resetPassword(prevState: any, formData: FormData) {
+export async function verifyResetAccount(prevState: any, formData: FormData) {
   const role = ((formData.get('role') as string) || 'student').trim()
   const identifier = ((formData.get('identifier') as string) || '').trim()
-  const fullName = ((formData.get('fullName') as string) || '').trim()
-  const newPassword = (formData.get('newPassword') as string) || ''
-  const confirmPassword = (formData.get('confirmPassword') as string) || ''
 
   if (!['student', 'faculty'].includes(role)) {
     return { error: 'Self-service password reset is available for Student and Faculty accounts.' }
   }
 
-  if (!identifier || !fullName || !newPassword || !confirmPassword) {
-    return { error: 'All fields are required.' }
+  if (!identifier) {
+    return {
+      error: role === 'student' ? 'Registered email address is required.' : 'Faculty ID, mobile, or email is required.',
+    }
   }
 
   if (role === 'student' && !EMAIL_REGEX.test(identifier)) {
-    return { error: 'Please enter a valid registered email address.' }
+    return { error: 'Please enter a valid email address.' }
   }
 
-  if (fullName.length < 2) {
-    return { error: 'Please enter your registered full name.' }
+  if (identifier.includes('@') && !EMAIL_REGEX.test(identifier)) {
+    return { error: 'Please enter a valid email address.' }
+  }
+
+  try {
+    await dbConnect()
+
+    const query: any = { role }
+    if (identifier.includes('@')) {
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    } else if (role === 'faculty') {
+      query.$or = [{ facultyId: identifier }, { mobile: identifier }]
+    } else {
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    }
+
+    const user = await User.findOne(query).select('_id role email facultyId mobile status').lean()
+    if (!user) {
+      return {
+        error:
+          role === 'student'
+            ? 'No student account found with this email address.'
+            : 'No faculty account found with this Faculty ID, mobile, or email.',
+      }
+    }
+
+    if (user.status === 'blocked') {
+      return { error: 'This account is suspended. Please contact support.' }
+    }
+
+    const resetToken = await encrypt({
+      resetUserId: user._id.toString(),
+      role: user.role,
+      purpose: 'password-reset',
+      exp: Math.floor(Date.now() / 1000) + 10 * 60,
+    })
+
+    return {
+      verified: true,
+      resetToken,
+      role: user.role,
+      accountLabel: user.email || user.facultyId || identifier,
+    }
+  } catch (err: any) {
+    console.error('[verifyResetAccount] Error:', err)
+    return { error: err?.message || 'Unable to verify account right now.' }
+  }
+}
+
+export async function updateResetPassword(prevState: any, formData: FormData) {
+  const resetToken = ((formData.get('resetToken') as string) || '').trim()
+  const newPassword = (formData.get('newPassword') as string) || ''
+  const confirmPassword = (formData.get('confirmPassword') as string) || ''
+
+  if (!resetToken) {
+    return { error: 'Verification expired. Please verify your account again.' }
+  }
+
+  if (!newPassword || !confirmPassword) {
+    return { error: 'Both password fields are required.' }
   }
 
   if (!STRONG_PWD_REGEX.test(newPassword)) {
@@ -216,48 +273,44 @@ export async function resetPassword(prevState: any, formData: FormData) {
   }
 
   try {
+    const payload = await decrypt(resetToken)
+    if (
+      !payload ||
+      payload.purpose !== 'password-reset' ||
+      typeof payload.resetUserId !== 'string' ||
+      (typeof payload.exp === 'number' && payload.exp < Math.floor(Date.now() / 1000))
+    ) {
+      return { error: 'Reset session expired. Please verify your email/ID again.' }
+    }
+
     await dbConnect()
 
-    const query: any = {
-      role,
-      name: { $regex: new RegExp(`^${escapeRegex(fullName)}$`, 'i') },
-    }
+    const hashedPassword = await bcrypt.hash(newPassword, 10)
+    const updateRes = await User.updateOne(
+      { _id: payload.resetUserId },
+      { $set: { password: hashedPassword, needsPasswordChange: false } }
+    )
 
-    if (identifier.includes('@')) {
-      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
-    } else if (role === 'faculty') {
-      query.$or = [{ facultyId: identifier }, { mobile: identifier }]
-    } else {
-      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    if (updateRes.matchedCount === 0) {
+      return { error: 'Account not found. Please try again.' }
     }
-
-    const user = await User.findOne(query)
-    if (!user) {
-      return {
-        error: 'We could not verify an account matching that Email/ID and Full Name.',
-      }
-    }
-
-    if (user.status === 'blocked') {
-      return { error: 'This account is suspended. Please contact support.' }
-    }
-
-    user.password = await bcrypt.hash(newPassword, 10)
-    user.needsPasswordChange = false
-    await user.save()
 
     try {
-      await logActivity(user._id.toString(), 'PASSWORD_RESET', `Password reset via forgot-password (${role})`)
+      await logActivity(
+        payload.resetUserId,
+        'PASSWORD_RESET',
+        `Password updated via forgot-password (${payload.role})`
+      )
     } catch (e) {
       console.error('Activity log failed:', e)
     }
 
     return {
       success: true,
-      message: 'Your password has been reset successfully. You can now sign in.',
+      message: 'Your password has been updated in real time. You can now sign in with your new password.',
     }
   } catch (err: any) {
-    console.error('[resetPassword] Error:', err)
-    return { error: err?.message || 'Failed to reset password. Please try again.' }
+    console.error('[updateResetPassword] Error:', err)
+    return { error: err?.message || 'Failed to update password. Please try again.' }
   }
 }

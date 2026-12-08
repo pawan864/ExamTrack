@@ -82,7 +82,14 @@ export function DashboardLayout({
   const isPublicLandingPage = pathname === '/'
   const isDedicatedPortal = pathname.startsWith('/admin') || pathname.startsWith('/faculty')
   
-  if (pathname.startsWith('/login') || pathname.startsWith('/register') || isTestPlayer || isPublicLandingPage || isDedicatedPortal) {
+  if (
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/forgot-password') ||
+    isTestPlayer ||
+    isPublicLandingPage ||
+    isDedicatedPortal
+  ) {
     return <>{children}</>
   }
 

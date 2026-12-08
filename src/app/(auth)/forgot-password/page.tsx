@@ -1,55 +1,77 @@
 "use client"
 
-import { useActionState, useState, type FormEvent } from "react"
+import { useActionState, useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { ArrowLeft, BookOpen, CheckCircle2, Eye, EyeOff, KeyRound, AlertCircle } from "lucide-react"
+import { ArrowLeft, BookOpen, CheckCircle2, Eye, EyeOff, KeyRound, AlertCircle, ShieldCheck } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { resetPassword } from "../actions"
+import { verifyResetAccount, updateResetPassword } from "../actions"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function ForgotPasswordPage() {
-  const [state, formAction, isPending] = useActionState(resetPassword as any, null as any)
+  const [verifyState, verifyAction, isVerifying] = useActionState(verifyResetAccount as any, null as any)
+  const [updateState, updateAction, isUpdating] = useActionState(updateResetPassword as any, null as any)
+
   const [role, setRole] = useState<"student" | "faculty">("student")
   const [identifier, setIdentifier] = useState("")
-  const [fullName, setFullName] = useState("")
+  const [verifyError, setVerifyError] = useState<string | null>(null)
+  const [verifiedData, setVerifiedData] = useState<{
+    resetToken: string
+    accountLabel: string
+    role: string
+  } | null>(null)
+
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<{
-    identifier?: string
-    fullName?: string
+  const [pwdErrors, setPwdErrors] = useState<{
     newPassword?: string
     confirmPassword?: string
   }>({})
+
+  useEffect(() => {
+    if (verifyState?.verified && verifyState.resetToken) {
+      setVerifiedData({
+        resetToken: verifyState.resetToken,
+        accountLabel: verifyState.accountLabel || identifier.trim(),
+        role: verifyState.role || role,
+      })
+      setNewPassword("")
+      setConfirmPassword("")
+      setPwdErrors({})
+    }
+  }, [verifyState, identifier, role])
 
   const hasMinLen = newPassword.length >= 8
   const hasCaseMix = /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword)
   const hasNumber = /\d/.test(newPassword)
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    const errors: typeof fieldErrors = {}
+  const handleVerifySubmit = (e: FormEvent<HTMLFormElement>) => {
     const trimmedId = identifier.trim()
-    const trimmedName = fullName.trim()
-
     if (!trimmedId) {
-      errors.identifier =
+      e.preventDefault()
+      setVerifyError(
         role === "student" ? "Registered email address is required." : "Faculty ID, mobile, or email is required."
-    } else if (role === "student" && !EMAIL_REGEX.test(trimmedId)) {
-      errors.identifier = "Please enter a valid email address."
+      )
+      return
     }
+    if (role === "student" && !EMAIL_REGEX.test(trimmedId)) {
+      e.preventDefault()
+      setVerifyError("Please enter a valid email address.")
+      return
+    }
+    setVerifyError(null)
+  }
 
-    if (trimmedName.length < 2) {
-      errors.fullName = "Please enter your registered full name."
-    }
+  const handleUpdateSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const errors: typeof pwdErrors = {}
 
     if (!hasMinLen || !hasCaseMix || !hasNumber) {
       errors.newPassword = "Use 8+ chars with uppercase, lowercase, and a number."
     }
-
     if (!confirmPassword) {
       errors.confirmPassword = "Please confirm your new password."
     } else if (newPassword !== confirmPassword) {
@@ -58,10 +80,10 @@ export default function ForgotPasswordPage() {
 
     if (Object.keys(errors).length > 0) {
       e.preventDefault()
-      setFieldErrors(errors)
+      setPwdErrors(errors)
       return
     }
-    setFieldErrors({})
+    setPwdErrors({})
   }
 
   return (
@@ -84,38 +106,49 @@ export default function ForgotPasswordPage() {
 
         <div className="space-y-1 mb-6">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-blue-600" /> Reset Password
+            <KeyRound className="w-5 h-5 text-blue-600" />
+            {updateState?.success
+              ? "Password Updated"
+              : verifiedData
+                ? "Set New Password"
+                : "Forgot Password"}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Verify your registered account details to set a new password.
+            {updateState?.success
+              ? "Your password is updated immediately. Sign in below."
+              : verifiedData
+                ? "Account verified! Enter and confirm your new password."
+                : role === "student"
+                  ? "Enter your registered student email to verify your account."
+                  : "Enter your Faculty ID, mobile, or email to verify your account."}
           </p>
         </div>
 
-        {state?.success ? (
+        {updateState?.success ? (
           <div className="space-y-5">
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-sm">Password Updated</p>
-                <p className="text-xs mt-1 opacity-90">{state.message}</p>
+                <p className="font-semibold text-sm">Ready to Login</p>
+                <p className="text-xs mt-1 opacity-90">{updateState.message}</p>
               </div>
             </div>
             <Link
               href="/login"
               className="w-full h-11 rounded-xl bg-[#1e58c8] hover:bg-blue-700 text-white font-semibold flex items-center justify-center transition-colors"
             >
-              Return to Login
+              Login with New Password
             </Link>
           </div>
-        ) : (
-          <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-4">
+        ) : !verifiedData ? (
+          <form action={verifyAction} onSubmit={handleVerifySubmit} noValidate className="space-y-5">
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
               <button
                 type="button"
                 onClick={() => {
                   setRole("student")
                   setIdentifier("")
-                  setFieldErrors({})
+                  setVerifyError(null)
                 }}
                 className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   role === "student"
@@ -130,7 +163,7 @@ export default function ForgotPasswordPage() {
                 onClick={() => {
                   setRole("faculty")
                   setIdentifier("")
-                  setFieldErrors({})
+                  setVerifyError(null)
                 }}
                 className={`py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   role === "faculty"
@@ -145,7 +178,7 @@ export default function ForgotPasswordPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="fp-identifier" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">
-                {role === "student" ? "Registered Email" : "Faculty ID / Mobile / Email"}
+                {role === "student" ? "Student Email Address" : "Faculty ID / Mobile / Email"}
               </Label>
               <Input
                 id="fp-identifier"
@@ -154,39 +187,57 @@ export default function ForgotPasswordPage() {
                 value={identifier}
                 onChange={(e) => {
                   setIdentifier(e.target.value)
-                  if (fieldErrors.identifier) setFieldErrors((p) => ({ ...p, identifier: undefined }))
+                  if (verifyError) setVerifyError(null)
                 }}
-                placeholder={role === "student" ? "m@example.com" : "e.g. FAC1024 or email"}
+                placeholder={role === "student" ? "Enter your registered email" : "e.g. 52720, +91..., or email"}
                 className="h-11 bg-white dark:bg-slate-950"
               />
-              {fieldErrors.identifier && (
-                <p className="text-xs text-red-500 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.identifier}
+              {verifyError && (
+                <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {verifyError}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="fp-name" className="text-xs text-slate-500 font-semibold uppercase tracking-wider">
-                Registered Full Name
-              </Label>
-              <Input
-                id="fp-name"
-                name="fullName"
-                type="text"
-                value={fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value)
-                  if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: undefined }))
+            {verifyState?.error && (
+              <div className="text-sm text-red-600 dark:text-red-400 font-medium bg-red-50 dark:bg-red-950/40 p-3 rounded-lg border border-red-200 dark:border-red-900/50">
+                {verifyState.error}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={isVerifying}
+              className={`w-full h-11 text-white font-semibold rounded-xl ${
+                role === "faculty" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-[#1e58c8] hover:bg-blue-700"
+              }`}
+            >
+              {isVerifying ? "Verifying Account..." : "Verify & Continue"}
+            </Button>
+          </form>
+        ) : (
+          <form action={updateAction} onSubmit={handleUpdateSubmit} noValidate className="space-y-4">
+            <input type="hidden" name="resetToken" value={verifiedData.resetToken} />
+
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-200 truncate">
+                  Verified ({verifiedData.role}): {verifiedData.accountLabel}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerifiedData(null)
+                  setNewPassword("")
+                  setConfirmPassword("")
+                  setPwdErrors({})
                 }}
-                placeholder="Enter your full name"
-                className="h-11 bg-white dark:bg-slate-950"
-              />
-              {fieldErrors.fullName && (
-                <p className="text-xs text-red-500 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.fullName}
-                </p>
-              )}
+                className="text-xs font-semibold text-blue-600 hover:underline shrink-0 cursor-pointer"
+              >
+                Change
+              </button>
             </div>
 
             <div className="space-y-1.5">
@@ -201,7 +252,7 @@ export default function ForgotPasswordPage() {
                   value={newPassword}
                   onChange={(e) => {
                     setNewPassword(e.target.value)
-                    if (fieldErrors.newPassword) setFieldErrors((p) => ({ ...p, newPassword: undefined }))
+                    if (pwdErrors.newPassword) setPwdErrors((p) => ({ ...p, newPassword: undefined }))
                   }}
                   placeholder="Create a strong password"
                   className="h-11 bg-white dark:bg-slate-950 pr-11"
@@ -228,9 +279,9 @@ export default function ForgotPasswordPage() {
                   </span>
                 </div>
               )}
-              {fieldErrors.newPassword && (
+              {pwdErrors.newPassword && (
                 <p className="text-xs text-red-500 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.newPassword}
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {pwdErrors.newPassword}
                 </p>
               )}
             </div>
@@ -247,7 +298,7 @@ export default function ForgotPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value)
-                    if (fieldErrors.confirmPassword) setFieldErrors((p) => ({ ...p, confirmPassword: undefined }))
+                    if (pwdErrors.confirmPassword) setPwdErrors((p) => ({ ...p, confirmPassword: undefined }))
                   }}
                   placeholder="Confirm new password"
                   className="h-11 bg-white dark:bg-slate-950 pr-11"
@@ -261,30 +312,26 @@ export default function ForgotPasswordPage() {
                   {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {fieldErrors.confirmPassword && (
+              {pwdErrors.confirmPassword && (
                 <p className="text-xs text-red-500 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {fieldErrors.confirmPassword}
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {pwdErrors.confirmPassword}
                 </p>
               )}
             </div>
 
-            {state?.error && (
+            {updateState?.error && (
               <div className="text-sm text-red-600 dark:text-red-400 font-medium bg-red-50 dark:bg-red-950/40 p-3 rounded-lg border border-red-200 dark:border-red-900/50">
-                {state.error}
+                {updateState.error}
               </div>
             )}
 
             <Button
               type="submit"
-              disabled={isPending}
-              className="w-full h-11 bg-[#1e58c8] hover:bg-blue-700 text-white font-semibold rounded-xl"
+              disabled={isUpdating}
+              className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
             >
-              {isPending ? "Updating Password..." : "Reset Password"}
+              {isUpdating ? "Updating Password..." : "Update Password"}
             </Button>
-
-            <p className="text-[11px] text-center text-slate-400 pt-1">
-              Admin accounts must contact a system administrator to reset credentials.
-            </p>
           </form>
         )}
       </div>
