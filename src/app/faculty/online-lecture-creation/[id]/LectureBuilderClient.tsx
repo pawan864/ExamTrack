@@ -1,15 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ArrowLeft, Plus, Trash2, Save, Play } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Save, Play, Download, ChevronDown, FileText, Loader2 } from 'lucide-react'
 import { addLectureQuestion, deleteLectureQuestion } from '../actions'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ExamPlatformPlayer } from '@/components/exam/ExamPlatformPlayer'
 import { updateUrlQuery } from '@/lib/url-state'
+import { downloadQuestionsAsDocx, downloadQuestionsAsPdf } from '@/lib/export-questions'
 
 export default function LectureBuilderClient({
   practice,
@@ -24,6 +25,44 @@ export default function LectureBuilderClient({
   const [showPlatform, setShowPlatform] = useState(
     Boolean(initialShowPlatform && practice.questions?.length)
   )
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+
+  useEffect(() => {
+    if (!downloadMenuOpen) return
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target?.closest('[data-builder-download-root]')) {
+        setDownloadMenuOpen(false)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDownloadMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', handleOutside, true)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [downloadMenuOpen])
+
+  const handleDownload = async (format: 'pdf' | 'docx') => {
+    if (!practice.questions?.length) return
+    setDownloadMenuOpen(false)
+    setIsExporting(true)
+    try {
+      if (format === 'pdf') {
+        await downloadQuestionsAsPdf(practice)
+      } else {
+        downloadQuestionsAsDocx(practice)
+      }
+    } catch (err: any) {
+      alert(err?.message || `Failed to download ${format.toUpperCase()}`)
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   const openPlatform = () => {
     setShowPlatform(true)
@@ -132,14 +171,52 @@ export default function LectureBuilderClient({
           </div>
         </div>
 
-        <Button
-          variant="outline"
-          disabled={!practice.questions?.length}
-          onClick={openPlatform}
-          className="text-indigo-600 border-indigo-200 hover:bg-indigo-50"
-        >
-          <Play className="w-4 h-4 mr-2" /> Open Exam Platform
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative" data-builder-download-root>
+            <Button
+              variant="outline"
+              disabled={!practice.questions?.length || isExporting}
+              onClick={() => setDownloadMenuOpen((p) => !p)}
+              className="text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+            >
+              {isExporting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 mr-2" />
+              )}
+              Download
+              <ChevronDown className="w-4 h-4 ml-1.5 opacity-70" />
+            </Button>
+            {downloadMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
+                <button
+                  type="button"
+                  onClick={() => handleDownload('pdf')}
+                  className="w-full px-4 py-2 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-red-500" />
+                  Download PDF (.pdf)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownload('docx')}
+                  className="w-full px-4 py-2 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  Download Word (.docx)
+                </button>
+              </div>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            disabled={!practice.questions?.length}
+            onClick={openPlatform}
+            className="text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+          >
+            <Play className="w-4 h-4 mr-2" /> Open Exam Platform
+          </Button>
+        </div>
       </div>
 
       <div className="flex justify-between items-center mt-6">

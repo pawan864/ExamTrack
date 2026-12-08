@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,8 @@ import {
   FileUp,
   FileText,
   X,
+  Download,
+  ChevronDown,
 } from 'lucide-react'
 import {
   createLecturePractice,
@@ -28,6 +30,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { ExamPlatformPlayer } from '@/components/exam/ExamPlatformPlayer'
 import { updateUrlQuery } from '@/lib/url-state'
+import { downloadQuestionsAsDocx, downloadQuestionsAsPdf } from '@/lib/export-questions'
 
 export default function OnlineLectureClient({
   initialPractices,
@@ -60,6 +63,44 @@ export default function OnlineLectureClient({
   const [activePlatformPractice, setActivePlatformPractice] = useState<any | null>(() =>
     initialPlayId ? initialPractices.find((p) => p._id === initialPlayId) || null : null
   )
+  const [openDownloadId, setOpenDownloadId] = useState<string | null>(null)
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!openDownloadId) return
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target?.closest('[data-download-menu-root]')) {
+        setOpenDownloadId(null)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenDownloadId(null)
+    }
+    document.addEventListener('pointerdown', handleOutside, true)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [openDownloadId])
+
+  const handleDownloadPractice = async (practice: any, format: 'pdf' | 'docx') => {
+    if (!practice?.questions?.length) return
+    setOpenDownloadId(null)
+    setDownloadingKey(`${practice._id}:${format}`)
+    try {
+      if (format === 'pdf') {
+        await downloadQuestionsAsPdf(practice)
+      } else {
+        downloadQuestionsAsDocx(practice)
+      }
+    } catch (err: any) {
+      alert(err?.message || `Failed to download ${format.toUpperCase()}`)
+    } finally {
+      setDownloadingKey(null)
+    }
+  }
 
   const switchTab = (tab: 'manage' | 'ai') => {
     setActiveTab(tab)
@@ -483,6 +524,45 @@ export default function OnlineLectureClient({
                       >
                         <Play className="w-4 h-4 mr-1" /> Exam Platform
                       </Button>
+                      <div className="relative" data-download-menu-root>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!item.questions?.length || Boolean(downloadingKey?.startsWith(`${item._id}:`))}
+                          onClick={() =>
+                            setOpenDownloadId((prev) => (prev === item._id ? null : item._id))
+                          }
+                          className="px-3 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          {downloadingKey?.startsWith(`${item._id}:`) ? (
+                            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                          ) : (
+                            <Download className="w-4 h-4 mr-1" />
+                          )}
+                          Download
+                          <ChevronDown className="w-3.5 h-3.5 ml-1 opacity-70" />
+                        </Button>
+                        {openDownloadId === item._id && (
+                          <div className="absolute left-0 bottom-full mb-2 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadPractice(item, 'pdf')}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-red-500" />
+                              Download PDF (.pdf)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadPractice(item, 'docx')}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-blue-600" />
+                              Download Word (.docx)
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <Button
                         variant="outline"
                         size="sm"
