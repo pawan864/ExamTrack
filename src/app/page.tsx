@@ -294,7 +294,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  </div>
  </Link>
  
- <Link href="/contact/support" className="group/item flex gap-4 hover:bg-white dark:hover:bg-slate-800 p-3 -m-3 rounded-xl cursor-pointer transition-colors">
+ <Link href="/contact-administrator" className="group/item flex gap-4 hover:bg-white dark:hover:bg-slate-800 p-3 -m-3 rounded-xl cursor-pointer transition-colors">
  <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center shrink-0">
  <MessageCircle className="w-5 h-5 text-amber-600 " />
  </div>
