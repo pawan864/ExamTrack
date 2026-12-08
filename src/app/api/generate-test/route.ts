@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { buildGeminiPartFromFile, type GeminiFilePart } from '@/lib/extract-document-text'
 
 export async function POST(req: Request) {
   try {
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
     const extraInstructions = `${tagInstruction}${customPrompt ? `\nPrompt / Instructions: ${customPrompt}` : ''}`
 
     if (!hasFile && !topic?.trim() && !customPrompt) {
-      return NextResponse.json({ error: 'Please provide a topic, prompt, or upload a PDF.' }, { status: 400 })
+      return NextResponse.json({ error: 'Please provide a topic, prompt, or upload a file.' }, { status: 400 })
     }
 
     const normalizedType = questionType.toLowerCase()
@@ -95,11 +96,11 @@ ${topic ? `Context / Exam / Topic: ${topic}` : ''}${extraInstructions}
 
 ${formatInstruction}`
       : mode === 'pdf-mcq'
-        ? `Extract up to ${numQuestions} questions directly from the provided PDF document if it matches the requested question type, or generate ${numQuestions} practice questions based strictly on the provided PDF document and instructions.
-Topic: ${topic || 'Use provided PDF document'}${extraInstructions}
+        ? `Extract up to ${numQuestions} questions directly from the provided document/image/slides if it matches the requested question type, or generate ${numQuestions} practice questions based strictly on the provided file content and instructions.
+Topic: ${topic || 'Use provided file'}${extraInstructions}
 
 ${formatInstruction}`
-        : `Generate a ${numQuestions}-question multiple choice mock test based strictly on the provided document or topic.
+        : `Generate a ${numQuestions}-question multiple choice mock test based strictly on the provided document, image, slides, or topic.
 Topic: ${topic || 'Use provided document'}${extraInstructions}
 
 You MUST return ONLY a valid JSON array of objects. Do not include markdown blocks like \`\`\`json. Just the raw JSON.
@@ -112,18 +113,19 @@ Format:
   }
 ]`
 
-    let parts: any[] = [{ text: prompt }]
+    const parts: GeminiFilePart[] = [{ text: prompt }]
 
-    // If there's a file, pass it directly to Gemini as inlineData!
+    // Convert PDFs & images to Gemini inlineData, and extract text from PPT/PPTX, DOC/DOCX, TXT/MD/CSV, XLS/XLSX
     if (hasFile && file) {
-      const arrayBuffer = await file.arrayBuffer()
-      const base64Data = Buffer.from(arrayBuffer).toString('base64')
-      parts.push({
-        inlineData: {
-          data: base64Data,
-          mimeType: file.type || 'application/pdf'
-        }
-      })
+      try {
+        const filePart = await buildGeminiPartFromFile(file)
+        parts.push(filePart)
+      } catch (fileErr: any) {
+        return NextResponse.json(
+          { error: fileErr?.message || 'Unable to process the uploaded file.' },
+          { status: 400 }
+        )
+      }
     }
 
     const modelsToTry = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']

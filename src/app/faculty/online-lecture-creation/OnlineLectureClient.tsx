@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,8 @@ import {
   Loader2,
   Play,
   FileUp,
+  FileText,
+  X,
 } from 'lucide-react'
 import {
   createLecturePractice,
@@ -40,11 +42,14 @@ export default function OnlineLectureClient({
   const [showCreate, setShowCreate] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  // AI Generator state (Online Lecture Creation: Exam Name, Year, Total Questions, Platform Name, Subject, Topic, Question Type, Tag, PDF Upload, Prompt)
+  // AI Generator state (Online Lecture Creation: Exam Name, Year, Total Questions, Platform Name, Subject, Topic, Question Type, Tag, File Upload, Prompt)
   const [isGenerating, setIsGenerating] = useState(false)
   const [numQuestions, setNumQuestions] = useState('')
   const [questionType, setQuestionType] = useState('MCQ')
   const [tagOption, setTagOption] = useState('Practice MCQ')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Exam platform view state
   const [activePlatformPractice, setActivePlatformPractice] = useState<any | null>(null)
@@ -77,7 +82,11 @@ export default function OnlineLectureClient({
     const rawTag = ((formData.get('tagOption') as string) || 'Practice MCQ').trim()
     const customTag = ((formData.get('customTag') as string) || '').trim()
     const resolvedTag = rawTag === 'Custom' ? customTag : rawTag
-    const file = formData.get('file') as File | null
+    const formFile = formData.get('file') as File | null
+    const file = selectedFile || (formFile && formFile.size > 0 ? formFile : null)
+    if (selectedFile) {
+      formData.set('file', selectedFile)
+    }
 
     if (formData.get('numQuestions') === 'custom') {
       formData.set('numQuestions', ((formData.get('customNumQuestions') as string) || '').trim())
@@ -134,12 +143,12 @@ export default function OnlineLectureClient({
         }
       })
 
-      const pdfBaseName = hasFile && file ? file.name.replace(/\.pdf$/i, '') : ''
-      const finalTitle = topicInput || pdfBaseName || combinedExamLabel
+      const uploadedBaseName = hasFile && file ? file.name.replace(/\.[^/.]+$/, '') : ''
+      const finalTitle = topicInput || uploadedBaseName || combinedExamLabel
 
       const result = await createAILecturePractice(
         finalTitle,
-        topicInput || pdfBaseName || combinedExamLabel,
+        topicInput || uploadedBaseName || combinedExamLabel,
         resolvedTag || 'Lecture Practice MCQ',
         hasFile ? 'pdf' : 'ai',
         numQ,
@@ -163,6 +172,8 @@ export default function OnlineLectureClient({
         setActivePlatformPractice(result.item)
       }
 
+      setSelectedFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       setActiveTab('manage')
       router.refresh()
     } catch (err: any) {
@@ -490,7 +501,7 @@ export default function OnlineLectureClient({
               AI Content Generator
             </CardTitle>
             <p className="text-slate-500 text-sm">
-              Generate Lecture Practice MCQs from a topic or upload a PDF MCQ sheet to launch in the Exam Platform
+              Generate Lecture Practice MCQs from a topic or upload a PDF, Image, PPT/PPTX, DOC/DOCX, or Text file to launch in the Exam Platform
             </p>
           </CardHeader>
           <CardContent className="pt-6">
@@ -653,25 +664,107 @@ export default function OnlineLectureClient({
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
-                  Upload PDF Lecture / PDF MCQ (Optional if using Prompt)
+                <label className="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300">
+                  Upload Lecture Material / File MCQ (Optional if using Prompt)
                 </label>
-                <input
-                  type="file"
-                  name="file"
-                  accept="application/pdf"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2"
-                />
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setIsDraggingFile(true)
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault()
+                    setIsDraggingFile(false)
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setIsDraggingFile(false)
+                    const dropped = e.dataTransfer.files?.[0]
+                    if (dropped) {
+                      setSelectedFile(dropped)
+                    }
+                  }}
+                  className={`relative rounded-xl border-2 border-dashed transition-colors ${
+                    isDraggingFile
+                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/30'
+                      : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-indigo-400'
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    id="lecture-material-upload"
+                    type="file"
+                    name="file"
+                    accept=".pdf,image/*,.png,.jpg,.jpeg,.webp,.gif,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.xlsx,.xls,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    onChange={(e) => {
+                      const chosen = e.target.files?.[0] || null
+                      setSelectedFile(chosen)
+                    }}
+                    className="sr-only"
+                  />
+
+                  {selectedFile ? (
+                    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 shrink-0">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
+                            {selectedFile.name}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {(selectedFile.size / 1024).toFixed(1)} KB
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label
+                          htmlFor="lecture-material-upload"
+                          className="cursor-pointer text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-2.5 py-1.5 rounded-md bg-indigo-50 dark:bg-indigo-900/30"
+                        >
+                          Change
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedFile(null)
+                            if (fileInputRef.current) fileInputRef.current.value = ''
+                          }}
+                          aria-label="Remove uploaded file"
+                          className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label
+                      htmlFor="lecture-material-upload"
+                      className="flex flex-col items-center justify-center gap-1.5 px-4 py-5 cursor-pointer text-center"
+                    >
+                      <div className="p-2.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                        <FileUp className="w-5 h-5" />
+                      </div>
+                      <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                        Click to upload or drag &amp; drop any lecture file
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Supports PDF, Images (PNG, JPG, WEBP), PPT / PPTX, DOC / DOCX, TXT, MD, CSV, XLS / XLSX
+                      </p>
+                    </label>
+                  )}
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">
-                  Prompt (Generate MCQs directly or add instructions for PDF)
+                  Prompt (Generate MCQs directly or add instructions for uploaded file)
                 </label>
                 <textarea
                   name="customPrompt"
                   rows={3}
-                  placeholder="Enter your prompt to generate MCQs without a PDF (e.g. Generate 10 conceptual & numerical MCQs on Kinematics) or add extra instructions for the PDF..."
+                  placeholder="Enter your prompt to generate MCQs without a file (e.g. Generate 10 conceptual & numerical MCQs on Kinematics) or add extra instructions for the uploaded PDF/Image/PPT/DOCX/Text file..."
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none resize-y"
                 />
               </div>
