@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { ThemeToggle } from "@/components/ThemeToggle";
 import StudentAchievers from '@/components/StudentAchievers';
-import { UploadCloud, Cpu, Laptop, Quote, BookOpen, Calendar, Trophy, ArrowRight, BrainCircuit, ShieldCheck, LineChart, Sparkles, CheckCircle2, Users, Rocket, Target, Handshake, Heart, Star, ChevronDown, Bot, MessageSquare, Globe, Mail, MessageCircle, Database, Cog, Blocks, Headset, Info, Phone } from 'lucide-react'
+import { UploadCloud, Cpu, Laptop, Quote, BookOpen, Calendar, Trophy, ArrowRight, BrainCircuit, ShieldCheck, LineChart, Sparkles, CheckCircle2, Users, Rocket, Target, Handshake, Heart, Star, ChevronDown, Bot, MessageSquare, Globe, Mail, MessageCircle, Database, Cog, Blocks, Headset, Info, Phone, ExternalLink, Clock } from 'lucide-react'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
 
@@ -16,6 +16,7 @@ import DashboardView from '@/components/DashboardView'
 import MetricsSection from '@/components/MetricsSection'
 import HeroBackground from '@/components/HeroBackground'
 import { MobileHomeNav } from '@/components/MobileHomeNav'
+import { NavbarPlatformMenu } from '@/components/NavbarPlatformMenu'
 
 function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  return (
@@ -318,6 +319,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  <Link href="/careers" className="hover:text-teal-700 transition-colors">
  Careers
  </Link>
+ <NavbarPlatformMenu />
  </nav>
  {/* Auth Buttons & Mobile Nav */}
  <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
@@ -571,73 +573,90 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  <div className="relative w-full max-w-5xl mx-auto pb-8 sm:pb-16 md:pb-32">
  
  {/* Card 1 */}
- <div className="md:sticky md:top-24 z-10 mb-8 md:mb-12 bg-[#ecfdf5] dark:bg-[#0b1f1c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all">
+ <a href="https://gcw-lms.vercel.app/" className="block group md:sticky md:top-24 z-10 mb-8 md:mb-12 bg-[#ecfdf5] dark:bg-[#0b1f1c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-emerald-200 dark:border-emerald-800/60">LMS Portal</div>
- <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6">Genz Career Wing</h3>
+ <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">Genz Career Wing</h3>
  <p className="text-base sm:text-lg text-slate-800 dark:text-slate-300 leading-relaxed mb-6 sm:mb-8 italic">A next-generation LMS portal built for modern learners and institutions. Deliver structured courses, interactive lecture modules, assignments, and guided career tracks from a single unified workspace.</p>
  <ul className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Structured Course & Lecture Delivery</span></li>
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Real-time Student Progression Tracking</span></li>
  </ul>
+ <div className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300 group-hover:gap-3 transition-all">
+ Launch Genz Career Wing <ExternalLink className="w-4 h-4" />
+ </div>
  </div>
  <div className="w-full md:w-1/2 relative h-[200px] sm:h-[250px] md:h-[350px] rounded-2xl md:rounded-3xl overflow-hidden shadow-inner border border-slate-200 dark:border-slate-800 ">
- <img src="https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Tasks" className="object-cover w-full h-full" />
+ <img src="https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Tasks" className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" />
  </div>
- </div>
+ </a>
 
  {/* Card 2 */}
- <div className="md:sticky md:top-32 z-20 mb-8 md:mb-12 bg-[#eef2ff] dark:bg-[#11152c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all">
+ <a href="https://careersync-delta.vercel.app/" className="block group md:sticky md:top-32 z-20 mb-8 md:mb-12 bg-[#eef2ff] dark:bg-[#11152c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-indigo-200 dark:border-indigo-800/60">Collaboration & Placement</div>
- <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6">CareerSync</h3>
+ <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition-colors">CareerSync</h3>
  <p className="text-base sm:text-lg text-slate-800 dark:text-slate-300 leading-relaxed mb-6 sm:mb-8 italic">An integrated Academia-Industry Collaboration and Placement Portal connecting campuses with leading employers. Coordinate hiring drives, internships, corporate mentorship, and recruiter workflows effortlessly.</p>
  <ul className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-indigo-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Campus Placement & Internship Drives</span></li>
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-indigo-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Direct Academia-Industry Partnerships</span></li>
  </ul>
+ <div className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700 dark:text-indigo-300 group-hover:gap-3 transition-all">
+ Launch CareerSync <ExternalLink className="w-4 h-4" />
+ </div>
  </div>
  <div className="w-full md:w-1/2 relative h-[200px] sm:h-[250px] md:h-[350px] rounded-2xl md:rounded-3xl overflow-hidden shadow-inner border border-slate-200 dark:border-slate-800 ">
- <img src="https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.GenAI" className="object-cover w-full h-full" />
+ <img src="https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.GenAI" className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" />
  </div>
- </div>
+ </a>
 
  {/* Card 3 */}
- <div className="md:sticky md:top-40 z-30 mb-8 md:mb-12 bg-[#fff1f2] dark:bg-[#221017] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all">
+ <a href="https://exam-track-nine.vercel.app/" className="block group md:sticky md:top-40 z-30 mb-8 md:mb-12 bg-[#fff1f2] dark:bg-[#221017] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-rose-400 dark:hover:border-rose-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-rose-200 dark:border-rose-800/60">Examination System</div>
- <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6">Exam Track</h3>
+ <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-rose-700 dark:group-hover:text-rose-300 transition-colors">Exam Track</h3>
  <p className="text-base sm:text-lg text-slate-800 dark:text-slate-300 leading-relaxed mb-6 sm:mb-8 italic">An end-to-end Examination Management System designed for academic and competitive rigor. Orchestrate AI question authoring, proctored assessments, automated grading, and detailed performance reporting.</p>
  <ul className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-rose-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">AI Assessments & Proctored Lockdown</span></li>
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-rose-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Instant Evaluation & Scorecards</span></li>
  </ul>
+ <div className="inline-flex items-center gap-2 text-sm font-bold text-rose-700 dark:text-rose-300 group-hover:gap-3 transition-all">
+ Launch Exam Track <ExternalLink className="w-4 h-4" />
+ </div>
  </div>
  <div className="w-full md:w-1/2 relative h-[200px] sm:h-[250px] md:h-[350px] rounded-2xl md:rounded-3xl overflow-hidden shadow-inner border border-slate-200 dark:border-slate-800 ">
- <img src="https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Secure" className="object-cover w-full h-full" />
+ <img src="https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Secure" className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" />
  </div>
- </div>
+ </a>
 
  {/* Card 4 */}
- <div className="md:sticky md:top-48 z-40 mb-8 md:mb-12 bg-[#eff6ff] dark:bg-[#0e1a2b] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all">
+ <a href="https://findwise-desk.vercel.app/login" className="block group md:sticky md:top-48 z-40 mb-8 md:mb-12 bg-[#eff6ff] dark:bg-[#0e1a2b] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-blue-200 dark:border-blue-800/60">AI Equity Research Agent</div>
- <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6">Findwise</h3>
+ <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">Findwise</h3>
  <p className="text-base sm:text-lg text-slate-800 dark:text-slate-300 leading-relaxed mb-6 sm:mb-8 italic">An intelligent AI Equity Research Agent built to analyze financial filings, market fundamentals, and sector dynamics at speed. Surface institutional-grade equity insights and valuation briefs in seconds.</p>
  <ul className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Automated Financial & Filing Analysis</span></li>
  <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0"/> <span className="text-slate-700 dark:text-slate-300 font-medium">Real-time Equity & Market Intelligence</span></li>
  </ul>
+ <div className="inline-flex items-center gap-2 text-sm font-bold text-blue-700 dark:text-blue-300 group-hover:gap-3 transition-all">
+ Launch Findwise <ExternalLink className="w-4 h-4" />
+ </div>
  </div>
  <div className="w-full md:w-1/2 relative h-[200px] sm:h-[250px] md:h-[350px] rounded-2xl md:rounded-3xl overflow-hidden shadow-inner border border-slate-200 dark:border-slate-800 ">
- <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Monitor" className="object-cover w-full h-full" />
+ <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800" alt="EXAMTRACK.Monitor" className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" />
  </div>
- </div>
+ </a>
 
  {/* Card 5 */}
  <div className="md:sticky md:top-56 z-50 mb-6 md:mb-10 bg-[#fffbeb] dark:bg-[#1f190b] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all">
  <div className="w-full md:w-1/2">
- <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-amber-200 dark:border-amber-800/60">Skill & Employment Portal</div>
+ <div className="flex flex-wrap items-center gap-2 mb-4 sm:mb-6">
+ <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-widest border border-amber-200 dark:border-amber-800/60">Skill & Employment Portal</div>
+ <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs font-bold uppercase tracking-widest border border-amber-300 dark:border-amber-700/60">
+ <Clock className="w-3.5 h-3.5" /> Coming Soon
+ </div>
+ </div>
  <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6">SkillServe</h3>
  <p className="text-base sm:text-lg text-slate-800 dark:text-slate-300 leading-relaxed mb-6 sm:mb-8 italic">A unified Skill Management and Employment Portal bridging competency development with career opportunities. Map learner capabilities, validate job readiness, and connect verified talent with hiring teams.</p>
  <ul className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
