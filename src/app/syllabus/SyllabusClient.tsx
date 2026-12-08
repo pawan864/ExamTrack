@@ -5,12 +5,24 @@ import { Plus, X, FileText, Download, Trash2, Image as ImageIcon, Eye, CheckCirc
 import { Button } from '@/components/ui/button'
 import { SyllabusForm } from './SyllabusForm'
 import { deleteSyllabus, toggleDayWiseStatus } from './actions'
+import { updateUrlQuery } from '@/lib/url-state'
 
-export function SyllabusClient({ initialSyllabi }: { initialSyllabi: any[] }) {
+export function SyllabusClient({
+  initialSyllabi,
+  initialTab = 'full',
+}: {
+  initialSyllabi: any[]
+  initialTab?: 'full' | 'pending' | 'completed'
+}) {
   const [syllabi, setSyllabi] = useState(initialSyllabi)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [viewFile, setViewFile] = useState<{url: string, type: string, name: string} | null>(null)
-  const [activeTab, setActiveTab] = useState<'full' | 'pending' | 'completed'>('full')
+  const [activeTab, setActiveTab] = useState<'full' | 'pending' | 'completed'>(initialTab)
+
+  const switchTab = (tab: 'full' | 'pending' | 'completed') => {
+    setActiveTab(tab)
+    updateUrlQuery({ tab: tab === 'full' ? null : tab })
+  }
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this syllabus?')) return
@@ -75,19 +87,19 @@ export function SyllabusClient({ initialSyllabi }: { initialSyllabi: any[] }) {
       {/* Tabs */}
       <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-lg w-full sm:w-fit">
         <button 
-          onClick={() => setActiveTab('full')}
+          onClick={() => switchTab('full')}
           className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'full' ? 'bg-white dark:bg-slate-800 shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'}`}
         >
           Full Syllabus
         </button>
         <button 
-          onClick={() => setActiveTab('pending')}
+          onClick={() => switchTab('pending')}
           className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'pending' ? 'bg-white dark:bg-slate-800 shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'}`}
         >
           Pending Plans
         </button>
         <button 
-          onClick={() => setActiveTab('completed')}
+          onClick={() => switchTab('completed')}
           className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'completed' ? 'bg-white dark:bg-slate-800 shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'}`}
         >
           Completed

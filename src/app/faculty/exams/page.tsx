@@ -6,10 +6,15 @@ import { getSession } from '@/lib/auth'
 import FacultyExamsClient from './FacultyExamsClient'
 import { redirect } from 'next/navigation'
 
-export default async function FacultyExamsPage() {
+export default async function FacultyExamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
   await dbConnect()
   const session = await getSession()
   if (!session?.userId) redirect('/login')
+  const { tab } = await searchParams
 
   const exams = await Assessment.find({ facultyId: session.userId })
     .sort({ createdAt: -1 })
@@ -41,5 +46,6 @@ export default async function FacultyExamsPage() {
     submissions={serializedSubmissions} 
     myStudents={serializedStudents}
     faculty={JSON.parse(JSON.stringify(faculty))}
+    initialTab={tab === 'ai' || tab === 'results' ? tab : 'manage'}
   />
 }

@@ -9,12 +9,31 @@ import { addLectureQuestion, deleteLectureQuestion } from '../actions'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ExamPlatformPlayer } from '@/components/exam/ExamPlatformPlayer'
+import { updateUrlQuery } from '@/lib/url-state'
 
-export default function LectureBuilderClient({ practice }: { practice: any }) {
+export default function LectureBuilderClient({
+  practice,
+  initialShowPlatform = false,
+}: {
+  practice: any
+  initialShowPlatform?: boolean
+}) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [showForm, setShowForm] = useState(false)
-  const [showPlatform, setShowPlatform] = useState(false)
+  const [showPlatform, setShowPlatform] = useState(
+    Boolean(initialShowPlatform && practice.questions?.length)
+  )
+
+  const openPlatform = () => {
+    setShowPlatform(true)
+    updateUrlQuery({ play: '1' })
+  }
+
+  const closePlatform = () => {
+    setShowPlatform(false)
+    updateUrlQuery({ play: null })
+  }
 
   const [questionText, setQuestionText] = useState('')
   const [options, setOptions] = useState(['', '', '', ''])
@@ -86,8 +105,9 @@ export default function LectureBuilderClient({ practice }: { practice: any }) {
         subtitle="Lecture Practice MCQ"
         durationMinutes={practice.durationMinutes || 30}
         questions={mappedQuestions}
-        onExit={() => setShowPlatform(false)}
+        onExit={closePlatform}
         exitLabel="Back to Question Builder"
+        storageKey={`exam_platform_builder_${practice._id}`}
       />
     )
   }
@@ -115,7 +135,7 @@ export default function LectureBuilderClient({ practice }: { practice: any }) {
         <Button
           variant="outline"
           disabled={!practice.questions?.length}
-          onClick={() => setShowPlatform(true)}
+          onClick={openPlatform}
           className="text-indigo-600 border-indigo-200 hover:bg-indigo-50"
         >
           <Play className="w-4 h-4 mr-2" /> Open Exam Platform

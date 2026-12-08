@@ -8,20 +8,28 @@ import { Plus, Edit, Trash2, Power, PowerOff, FileText, CheckCircle, BrainCircui
 import { createAssessment, toggleAssessmentStatus, deleteAssessment, createAIAssessment } from './actions'
 import { useRouter } from 'next/navigation'
 import * as XLSX from 'xlsx'
+import { updateUrlQuery } from '@/lib/url-state'
 
 export default function FacultyExamsClient({ 
   initialExams, 
   submissions = [],
   myStudents = [],
-  faculty = null
+  faculty = null,
+  initialTab = 'manage',
 }: { 
   initialExams: any[], 
   submissions?: any[],
   myStudents?: any[],
-  faculty?: any
+  faculty?: any,
+  initialTab?: 'manage' | 'results' | 'ai',
 }) {
   const [exams, setExams] = useState(initialExams)
-  const [activeTab, setActiveTab] = useState<'manage' | 'results' | 'ai'>('manage')
+  const [activeTab, setActiveTab] = useState<'manage' | 'results' | 'ai'>(initialTab)
+
+  const switchTab = (tab: 'manage' | 'results' | 'ai') => {
+    setActiveTab(tab)
+    updateUrlQuery({ tab: tab === 'manage' ? null : tab })
+  }
   const [showCreate, setShowCreate] = useState(false)
   const [loading, setLoading] = useState(false)
   
@@ -187,19 +195,19 @@ export default function FacultyExamsClient({
 
       <div className="flex flex-wrap bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-fit gap-1">
         <button 
-          onClick={() => setActiveTab('manage')} 
+          onClick={() => switchTab('manage')} 
           className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'manage' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
         >
           Manage Exams
         </button>
         <button 
-          onClick={() => setActiveTab('ai')} 
+          onClick={() => switchTab('ai')} 
           className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'ai' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
         >
           <Sparkles className="w-4 h-4" /> AI Generator
         </button>
         <button 
-          onClick={() => setActiveTab('results')} 
+          onClick={() => switchTab('results')} 
           className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'results' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
         >
           Results & Analytics

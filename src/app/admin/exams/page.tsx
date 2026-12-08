@@ -4,8 +4,13 @@ import Submission from '@/models/Submission'
 import '@/models/User'
 import AdminExamsClient, { AdminExamItem } from './AdminExamsClient'
 
-export default async function AdminExamsPage() {
+export default async function AdminExamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ play?: string; status?: string }>
+}) {
   await dbConnect()
+  const { play, status } = await searchParams
 
   const assessments = await Assessment.find()
     .populate('facultyId', 'name email')
@@ -50,5 +55,11 @@ export default async function AdminExamsPage() {
     createdAt: a.createdAt ? new Date(a.createdAt).toISOString() : new Date().toISOString(),
   }))
 
-  return <AdminExamsClient exams={exams} />
+  return (
+    <AdminExamsClient
+      exams={exams}
+      initialPlayId={play || null}
+      initialStatus={status === 'Published' || status === 'Draft' ? status : 'ALL'}
+    />
+  )
 }

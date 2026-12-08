@@ -184,6 +184,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
           if (parsed.timeLeft) setTimeLeft(parsed.timeLeft)
           if (parsed.currentQuestionIndex) setCurrentQuestionIndex(parsed.currentQuestionIndex)
           if (parsed.violations) setViolations(parsed.violations)
+          if (parsed.hasStarted) setHasStarted(true)
           setIsResuming(true)
         } catch (e) {
           console.error('Failed to parse saved assessment state')
@@ -211,6 +212,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
     if (hasStarted && !isFinished && !isLoading) {
       try {
         localStorage.setItem(`mockTest_${assessment._id}`, JSON.stringify({
+          hasStarted: true,
           answers,
           timeLeft: timeLeftRef.current,
           currentQuestionIndex,
@@ -228,6 +230,7 @@ export default function ExamTakerClient({ assessment, userName, studentId, initi
     const saveSnapshot = () => {
       try {
         localStorage.setItem(`mockTest_${assessment._id}`, JSON.stringify({
+          hasStarted: true,
           answers: answersRef.current,
           timeLeft: timeLeftRef.current,
           currentQuestionIndex: currentIdxRef.current,

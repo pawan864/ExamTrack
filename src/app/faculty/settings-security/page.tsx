@@ -5,10 +5,15 @@ import { redirect } from 'next/navigation'
 import SettingsClient from './SettingsClient'
 import { Settings, ShieldCheck } from 'lucide-react'
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
   await dbConnect()
   const session = await getSession()
   if (!session?.userId) redirect('/login')
+  const { tab } = await searchParams
 
   const user = await User.findById(session.userId).lean()
   if (!user || user.role !== 'faculty') redirect('/login')
@@ -37,6 +42,9 @@ export default async function SettingsPage() {
         initialDisabledItems={disabledItems} 
         initialPreferences={initialPreferences}
         initialUser={JSON.parse(JSON.stringify(user))}
+        initialTab={
+          tab === 'navigation' || tab === 'security' || tab === 'classroom' ? tab : 'profile'
+        }
       />
     </div>
   )

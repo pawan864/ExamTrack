@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { ExamPlatformPlayer, ExamPlatformQuestion } from '@/components/exam/ExamPlatformPlayer'
+import { updateUrlQuery } from '@/lib/url-state'
 
 export interface AdminExamItem {
   _id: string
@@ -38,9 +39,19 @@ export interface AdminExamItem {
   createdAt: string
 }
 
-export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) {
+const ADMIN_PDF_PREVIEW_KEY = 'admin_exam_platform_preview'
+
+export default function AdminExamsClient({
+  exams,
+  initialPlayId = null,
+  initialStatus = 'ALL',
+}: {
+  exams: AdminExamItem[]
+  initialPlayId?: string | null
+  initialStatus?: 'ALL' | 'Published' | 'Draft'
+}) {
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Published' | 'Draft'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Published' | 'Draft'>(initialStatus)
 
   // PDF MCQ Upload -> Exam Platform state
   const [showPdfUpload, setShowPdfUpload] = useState(false)
@@ -48,11 +59,65 @@ export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) 
   const [numQuestions, setNumQuestions] = useState('10')
   const [durationMinutes, setDurationMinutes] = useState('30')
   const [activePlatformData, setActivePlatformData] = useState<{
+    id?: string
     title: string
     subtitle?: string
     durationMinutes: number
     questions: ExamPlatformQuestion[]
-  } | null>(null)
+  } | null>(() => {
+    if (!initialPlayId || initialPlayId === 'pdf') return null
+    const matched = exams.find((e) => e._id === initialPlayId)
+    if (!matched || !matched.questions?.length) return null
+    return {
+      id: matched._id,
+      title: matched.title,
+      subtitle: matched.examType || 'Exam Preview',
+      durationMinutes: matched.durationMinutes || 60,
+      questions: matched.questions,
+    }
+  })
+
+  // Restore ad-hoc PDF/file MCQ preview if admin refreshes while inside ExamPlatformPlayer
+  useEffect(() => {
+    if (initialPlayId !== 'pdf' || activePlatformData) return
+    try {
+      const saved = sessionStorage.getItem(ADMIN_PDF_PREVIEW_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          setActivePlatformData(parsed)
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [initialPlayId, activePlatformData])
+
+  const changeStatusFilter = (status: 'ALL' | 'Published' | 'Draft') => {
+    setStatusFilter(status)
+    updateUrlQuery({ status: status === 'ALL' ? null : status })
+  }
+
+  const openExamPreview = (exam: AdminExamItem) => {
+    setActivePlatformData({
+      id: exam._id,
+      title: exam.title,
+      subtitle: exam.examType || 'Exam Preview',
+      durationMinutes: exam.durationMinutes || 60,
+      questions: exam.questions,
+    })
+    updateUrlQuery({ play: exam._id })
+  }
+
+  const closePlatformPreview = () => {
+    setActivePlatformData(null)
+    updateUrlQuery({ play: null })
+    try {
+      sessionStorage.removeItem(ADMIN_PDF_PREVIEW_KEY)
+    } catch {
+      // Ignore
+    }
+  }
 
   const filtered = exams.filter((exam) => {
     const matchesStatus = statusFilter === 'ALL' || exam.status === statusFilter
@@ -110,12 +175,20 @@ export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) 
         topic.trim() ||
         (file && file.name ? file.name.replace(/\.pdf$/i, '') : 'PDF MCQ Exam')
 
-      setActivePlatformData({
+      const payload = {
+        id: 'pdf',
         title,
         subtitle: 'PDF MCQ Exam Platform',
         durationMinutes: Number(durationMinutes) || 30,
         questions: data.questions || [],
-      })
+      }
+      try {
+        sessionStorage.setItem(ADMIN_PDF_PREVIEW_KEY, JSON.stringify(payload))
+      } catch {
+        // Ignore storage errors
+      }
+      setActivePlatformData(payload)
+      updateUrlQuery({ play: 'pdf' })
       setShowPdfUpload(false)
     } catch (err: any) {
       alert(err.message || 'Failed to load PDF MCQs')
@@ -134,8 +207,9 @@ export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) 
         userName="Admin"
         durationMinutes={activePlatformData.durationMinutes}
         questions={activePlatformData.questions}
-        onExit={() => setActivePlatformData(null)}
+        onExit={closePlatformPreview}
         exitLabel="Back to All Exams"
+        storageKey={`exam_platform_admin_${activePlatformData.id || 'pdf'}`}
       />
     )
   }
@@ -338,7 +412,7 @@ export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) 
                 <button
                   key={status}
                   type="button"
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => changeStatusFilter(status)}
                   className={`px-3 py-1.5 font-medium transition-colors ${
                     statusFilter === status
                       ? 'bg-blue-600 text-white'
@@ -437,14 +511,7 @@ export default function AdminExamsClient({ exams }: { exams: AdminExamItem[] }) 
                         variant="outline"
                         size="sm"
                         disabled={!exam.questions?.length}
-                        onClick={() =>
-                          setActivePlatformData({
-                            title: exam.title,
-                            subtitle: exam.examType || 'Exam Preview',
-                            durationMinutes: exam.durationMinutes || 60,
-                            questions: exam.questions,
-                          })
-                        }
+                        onClick={() => openExamPreview(exam)}
                         className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
                       >
                         <Play className="w-3.5 h-3.5 mr-1" /> Platform

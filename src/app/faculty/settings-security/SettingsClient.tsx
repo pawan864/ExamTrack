@@ -7,17 +7,25 @@ import { UploadButton } from '@/lib/uploadthing'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 import { navItems as ALL_STUDENT_ITEMS } from '@/components/layout/DashboardLayout'
+import { updateUrlQuery } from '@/lib/url-state'
 
 export default function SettingsClient({ 
   initialDisabledItems, 
   initialPreferences,
-  initialUser
+  initialUser,
+  initialTab = 'profile',
 }: { 
   initialDisabledItems: string[],
   initialPreferences: any,
-  initialUser?: any
+  initialUser?: any,
+  initialTab?: 'profile' | 'navigation' | 'security' | 'classroom',
 }) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'navigation' | 'security' | 'classroom'>('profile')
+  const [activeTab, setActiveTab] = useState<'profile' | 'navigation' | 'security' | 'classroom'>(initialTab)
+
+  const switchTab = (tab: 'profile' | 'navigation' | 'security' | 'classroom') => {
+    setActiveTab(tab)
+    updateUrlQuery({ tab: tab === 'profile' ? null : tab })
+  }
 
   // Profile State
   const [profileData, setProfileData] = useState({
@@ -83,7 +91,7 @@ export default function SettingsClient({
       {/* Tabs */}
       <div className="flex space-x-1 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-xl w-full max-w-4xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
         <button
-          onClick={() => setActiveTab('profile')}
+          onClick={() => switchTab('profile')}
           className={`shrink-0 flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-medium text-sm transition-all ${
             activeTab === 'profile' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
           }`}
@@ -91,7 +99,7 @@ export default function SettingsClient({
           <UserIcon className="w-4 h-4" /> My Profile
         </button>
         <button
-          onClick={() => setActiveTab('navigation')}
+          onClick={() => switchTab('navigation')}
           className={`shrink-0 flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-medium text-sm transition-all ${
             activeTab === 'navigation' ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
           }`}
@@ -99,7 +107,7 @@ export default function SettingsClient({
           <LayoutTemplate className="w-4 h-4" /> Student Sidebar
         </button>
         <button
-          onClick={() => setActiveTab('security')}
+          onClick={() => switchTab('security')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-medium text-sm transition-all ${
             activeTab === 'security' ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
           }`}
@@ -107,7 +115,7 @@ export default function SettingsClient({
           <ShieldAlert className="w-4 h-4" /> Exam Security
         </button>
         <button
-          onClick={() => setActiveTab('classroom')}
+          onClick={() => switchTab('classroom')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-medium text-sm transition-all ${
             activeTab === 'classroom' ? 'bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
           }`}

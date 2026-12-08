@@ -27,18 +27,23 @@ import {
 } from './actions'
 import { useRouter } from 'next/navigation'
 import { ExamPlatformPlayer } from '@/components/exam/ExamPlatformPlayer'
+import { updateUrlQuery } from '@/lib/url-state'
 
 export default function OnlineLectureClient({
   initialPractices,
   myStudents = [],
   faculty = null,
+  initialTab = 'manage',
+  initialPlayId = null,
 }: {
   initialPractices: any[]
   myStudents?: any[]
   faculty?: any
+  initialTab?: 'manage' | 'ai'
+  initialPlayId?: string | null
 }) {
   const [practices, setPractices] = useState(initialPractices)
-  const [activeTab, setActiveTab] = useState<'manage' | 'ai'>('manage')
+  const [activeTab, setActiveTab] = useState<'manage' | 'ai'>(initialTab)
   const [showCreate, setShowCreate] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -51,8 +56,25 @@ export default function OnlineLectureClient({
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // Exam platform view state
-  const [activePlatformPractice, setActivePlatformPractice] = useState<any | null>(null)
+  // Exam platform view state (restored from ?play=<id> on refresh)
+  const [activePlatformPractice, setActivePlatformPractice] = useState<any | null>(() =>
+    initialPlayId ? initialPractices.find((p) => p._id === initialPlayId) || null : null
+  )
+
+  const switchTab = (tab: 'manage' | 'ai') => {
+    setActiveTab(tab)
+    updateUrlQuery({ tab: tab === 'manage' ? null : tab })
+  }
+
+  const openPlatformPractice = (practice: any) => {
+    setActivePlatformPractice(practice)
+    updateUrlQuery({ tab: null, play: practice._id })
+  }
+
+  const closePlatformPractice = () => {
+    setActivePlatformPractice(null)
+    updateUrlQuery({ play: null })
+  }
 
   const router = useRouter()
 
@@ -168,8 +190,8 @@ export default function OnlineLectureClient({
 
       if (result.item) {
         setPractices((prev) => [result.item, ...prev])
-        // Open directly in the Exam Platform view
-        setActivePlatformPractice(result.item)
+        // Open directly in the Exam Platform view and sync URL so refresh keeps the test open
+        openPlatformPractice(result.item)
       }
 
       setSelectedFile(null)
@@ -226,8 +248,9 @@ export default function OnlineLectureClient({
         userName={faculty?.name || 'Faculty'}
         durationMinutes={activePlatformPractice.durationMinutes || 30}
         questions={mappedQuestions}
-        onExit={() => setActivePlatformPractice(null)}
+        onExit={closePlatformPractice}
         exitLabel="Back to Online Lecture Creation"
+        storageKey={`exam_platform_lecture_${activePlatformPractice._id}`}
       />
     )
   }
@@ -248,7 +271,7 @@ export default function OnlineLectureClient({
       <div className="flex flex-wrap bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-fit gap-1">
         <button
           type="button"
-          onClick={() => setActiveTab('manage')}
+          onClick={() => switchTab('manage')}
           className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors ${
             activeTab === 'manage'
               ? 'bg-white dark:bg-slate-900 text-emerald-600 shadow-sm'
@@ -259,7 +282,7 @@ export default function OnlineLectureClient({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('ai')}
+          onClick={() => switchTab('ai')}
           className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${
             activeTab === 'ai'
               ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm'
@@ -275,7 +298,7 @@ export default function OnlineLectureClient({
           <div className="flex flex-wrap justify-end gap-3">
             <Button
               variant="outline"
-              onClick={() => setActiveTab('ai')}
+              onClick={() => switchTab('ai')}
               className="border-indigo-200 text-indigo-600 hover:bg-indigo-50"
             >
               <FileUp className="w-4 h-4 mr-2" /> Generate with AI / PDF
@@ -454,7 +477,7 @@ export default function OnlineLectureClient({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setActivePlatformPractice(item)}
+                        onClick={() => openPlatformPractice(item)}
                         disabled={!item.questions?.length}
                         className="px-3 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
                       >

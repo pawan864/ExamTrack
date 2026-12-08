@@ -324,6 +324,7 @@ interface ExamPlatformPlayerProps {
   questions: ExamPlatformQuestion[]
   onExit: () => void
   exitLabel?: string
+  storageKey?: string
 }
 
 export function ExamPlatformPlayer({
@@ -339,6 +340,7 @@ export function ExamPlatformPlayer({
   questions,
   onExit,
   exitLabel = 'Exit',
+  storageKey,
 }: ExamPlatformPlayerProps) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number>>({})
@@ -346,6 +348,7 @@ export function ExamPlatformPlayer({
   const [revealAnswer, setRevealAnswer] = useState(false)
   const [showAnswerMap, setShowAnswerMap] = useState<Record<number, boolean>>({})
   const [isFinished, setIsFinished] = useState(false)
+  const [hydratedStorageKey, setHydratedStorageKey] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
   const [pickerTab, setPickerTab] = useState<'colors' | 'wallpapers'>('colors')
@@ -405,6 +408,48 @@ export function ExamPlatformPlayer({
     }
   }, [colorPickerOpen, menuOpen])
 
+  // Restore active question & answers from sessionStorage so refresh stays on the exact test progress
+  useEffect(() => {
+    if (!storageKey) return
+    try {
+      const saved = sessionStorage.getItem(storageKey)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (typeof parsed.currentQuestionIndex === 'number' && parsed.currentQuestionIndex >= 0 && parsed.currentQuestionIndex < questions.length) {
+          setCurrentQuestionIndex(parsed.currentQuestionIndex)
+        }
+        if (parsed.answers && typeof parsed.answers === 'object') setAnswers(parsed.answers)
+        if (parsed.subjectiveAnswers && typeof parsed.subjectiveAnswers === 'object') setSubjectiveAnswers(parsed.subjectiveAnswers)
+        if (parsed.showAnswerMap && typeof parsed.showAnswerMap === 'object') setShowAnswerMap(parsed.showAnswerMap)
+        if (typeof parsed.revealAnswer === 'boolean') setRevealAnswer(parsed.revealAnswer)
+        if (typeof parsed.isFinished === 'boolean') setIsFinished(parsed.isFinished)
+      }
+    } catch {
+      // Ignore corrupt sessionStorage
+    } finally {
+      setHydratedStorageKey(storageKey)
+    }
+  }, [storageKey, questions.length])
+
+  useEffect(() => {
+    if (!storageKey || hydratedStorageKey !== storageKey) return
+    try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          currentQuestionIndex,
+          answers,
+          subjectiveAnswers,
+          showAnswerMap,
+          revealAnswer,
+          isFinished,
+        })
+      )
+    } catch {
+      // Ignore storage errors
+    }
+  }, [storageKey, hydratedStorageKey, currentQuestionIndex, answers, subjectiveAnswers, showAnswerMap, revealAnswer, isFinished])
+
   const activeTheme = PLATFORM_THEMES.find((t) => t.id === themeId) || PLATFORM_THEMES[0]
   const activeWallpaper = PLATFORM_WALLPAPERS.find((w) => w.id === wallpaperId) || PLATFORM_WALLPAPERS[0]
   const activeBackgroundStyle = activeWallpaper.getStyle(isDark, activeTheme)
@@ -457,6 +502,13 @@ export function ExamPlatformPlayer({
     setCurrentQuestionIndex(0)
     setRevealAnswer(false)
     setIsFinished(false)
+    if (storageKey) {
+      try {
+        sessionStorage.removeItem(storageKey)
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }
 
   const handleClearOption = () => {

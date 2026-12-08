@@ -182,6 +182,8 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
           if (parsed.timeLeft) setTimeLeft(parsed.timeLeft)
           if (parsed.currentQuestionIndex) setCurrentQuestionIndex(parsed.currentQuestionIndex)
           if (parsed.violations) setViolations(parsed.violations)
+          if (parsed.sysInfo) setSysInfo(parsed.sysInfo)
+          if (parsed.hasStarted) setHasStarted(true)
           setIsResuming(true)
         } catch (e) {
           console.error('Failed to parse saved test state')
@@ -210,10 +212,12 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
     if (hasStarted && !isFinished && !isLoading) {
       try {
         localStorage.setItem(`mockTest_${test._id}`, JSON.stringify({
+          hasStarted: true,
           answers,
           timeLeft: timeLeftRef.current,
           currentQuestionIndex,
-          violations
+          violations,
+          sysInfo: sysInfoRef.current
         }))
       } catch {
         // Ignore storage errors
@@ -227,10 +231,12 @@ export function TestPlayerClient({ test, userName }: { test: any, userName?: str
     const saveSnapshot = () => {
       try {
         localStorage.setItem(`mockTest_${test._id}`, JSON.stringify({
+          hasStarted: true,
           answers: answersRef.current,
           timeLeft: timeLeftRef.current,
           currentQuestionIndex: currentIdxRef.current,
-          violations: violationsRef.current
+          violations: violationsRef.current,
+          sysInfo: sysInfoRef.current
         }))
       } catch {
         // Ignore storage errors

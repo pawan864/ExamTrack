@@ -5,16 +5,22 @@ import { getSession } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import OnlineLectureClient from './OnlineLectureClient'
 
-export default async function OnlineLectureCreationPage() {
+export default async function OnlineLectureCreationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; play?: string }>
+}) {
   await dbConnect()
   const session = await getSession()
   if (!session?.userId) redirect('/login')
 
-  const practices = await LecturePractice.find({ facultyId: session.userId })
-    .sort({ createdAt: -1 })
-    .lean()
+  const { tab, play } = await searchParams
 
-  const faculty = await User.findById(session.userId).lean()
+  const [practices, faculty] = await Promise.all([
+    LecturePractice.find({ facultyId: session.userId }).sort({ createdAt: -1 }).lean(),
+    User.findById(session.userId).lean(),
+  ])
+
   const myStudents = await User.find({
     role: 'student',
     $or: [
@@ -30,6 +36,8 @@ export default async function OnlineLectureCreationPage() {
       initialPractices={JSON.parse(JSON.stringify(practices))}
       myStudents={JSON.parse(JSON.stringify(myStudents))}
       faculty={JSON.parse(JSON.stringify(faculty))}
+      initialTab={tab === 'ai' ? 'ai' : 'manage'}
+      initialPlayId={play || null}
     />
   )
 }

@@ -5,13 +5,25 @@ import { FileText, Plus, File, Loader2, Play, Trash2, CheckCircle2, Clock, Calen
 import { Button } from '@/components/ui/button'
 import { saveGeneratedTest, deleteMockTest } from './actions'
 import { useRouter } from 'next/navigation'
+import { updateUrlQuery } from '@/lib/url-state'
 
-export function MockTestsClient({ initialTests }: { initialTests: any[] }) {
+export function MockTestsClient({
+  initialTests,
+  initialFilter = 'all',
+}: {
+  initialTests: any[]
+  initialFilter?: 'all' | 'upcoming' | 'pending' | 'completed'
+}) {
   const [tests, setTests] = useState(initialTests)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
   const [inProgressTests, setInProgressTests] = useState<Record<string, boolean>>({})
-  const [filter, setFilter] = useState<'all' | 'upcoming' | 'pending' | 'completed'>('all')
+  const [filter, setFilter] = useState<'all' | 'upcoming' | 'pending' | 'completed'>(initialFilter)
+
+  const switchFilter = (next: 'all' | 'upcoming' | 'pending' | 'completed') => {
+    setFilter(next)
+    updateUrlQuery({ filter: next === 'all' ? null : next })
+  }
   
   const [scheduleMode, setScheduleMode] = useState<'today' | 'custom'>('today')
   const [scheduleDate, setScheduleDate] = useState('')
@@ -140,16 +152,16 @@ export function MockTestsClient({ initialTests }: { initialTests: any[] }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-8 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <Button variant={filter === 'all' ? 'default' : 'ghost'} onClick={() => setFilter('all')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'all' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
+        <Button variant={filter === 'all' ? 'default' : 'ghost'} onClick={() => switchFilter('all')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'all' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
           <ListFilter className="w-3.5 h-3.5 mr-2" /> All
         </Button>
-        <Button variant={filter === 'upcoming' ? 'default' : 'ghost'} onClick={() => setFilter('upcoming')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'upcoming' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
+        <Button variant={filter === 'upcoming' ? 'default' : 'ghost'} onClick={() => switchFilter('upcoming')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'upcoming' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
           <CalendarClock className="w-3.5 h-3.5 mr-2" /> Upcoming Test
         </Button>
-        <Button variant={filter === 'pending' ? 'default' : 'ghost'} onClick={() => setFilter('pending')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'pending' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
+        <Button variant={filter === 'pending' ? 'default' : 'ghost'} onClick={() => switchFilter('pending')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'pending' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
           <Clock className="w-3.5 h-3.5 mr-2" /> Pending
         </Button>
-        <Button variant={filter === 'completed' ? 'default' : 'ghost'} onClick={() => setFilter('completed')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'completed' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
+        <Button variant={filter === 'completed' ? 'default' : 'ghost'} onClick={() => switchFilter('completed')} className={`rounded-full h-8 px-4 text-xs font-bold ${filter === 'completed' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}>
           <CheckCircle2 className="w-3.5 h-3.5 mr-2" /> Completed
         </Button>
       </div>
