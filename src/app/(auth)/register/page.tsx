@@ -243,6 +243,13 @@ export default function RegisterPage() {
                 Sign in here
               </Link>
             </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-500">
+              Need Assistance?{" "}
+              <Link href="/contact-administrator" className="font-semibold text-emerald-600 hover:underline">
+                Contact Administrator
+              </Link>
+            </div>
           </motion.form>
         </div>
       </motion.div>

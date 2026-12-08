@@ -351,6 +351,13 @@ export default function LoginPage() {
               )}
             </AnimatePresence>
           </div>
+
+          <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-500">
+            Need Assistance?{" "}
+            <Link href="/contact-administrator" className="font-semibold text-blue-600 hover:underline">
+              Contact Administrator
+            </Link>
+          </div>
         </div>
       </motion.div>
 

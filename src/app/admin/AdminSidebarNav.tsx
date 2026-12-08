@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, BookOpen, ShieldCheck, Database, Edit3, Book, Layers, Users2, BarChart3, MessageSquare, Bell, Ticket, Server, Activity, Lock, IdCard, UserCheck, GraduationCap, BookMarked, FolderOpen, FileStack, UserPlus, CheckSquare, CalendarClock, Radio, NotebookPen, ListChecks, ClipboardCheck, Award, MessagesSquare, MessageSquareWarning, Star, CreditCard, Receipt, CalendarDays, Library, FileText, History, MonitorCog, ServerCog, Settings } from 'lucide-react'
+import { LayoutDashboard, Users, BookOpen, ShieldCheck, Database, Edit3, Book, Layers, Users2, BarChart3, MessageSquare, Bell, Ticket, LifeBuoy, Server, Activity, Lock, IdCard, UserCheck, GraduationCap, BookMarked, FolderOpen, FileStack, UserPlus, CheckSquare, CalendarClock, Radio, NotebookPen, ListChecks, ClipboardCheck, Award, MessagesSquare, MessageSquareWarning, Star, CreditCard, Receipt, CalendarDays, Library, FileText, History, MonitorCog, ServerCog, Settings } from 'lucide-react'
 
 export function AdminSidebarNav() {
   const pathname = usePathname()
@@ -22,6 +22,7 @@ export function AdminSidebarNav() {
     { href: '/admin/messages', label: 'Broadcast Messages', icon: MessageSquare },
     { href: '/admin/announcements', label: 'Announcements', icon: Bell },
     { href: '/admin/support', label: 'Support Tickets', icon: Ticket },
+    { href: '/admin/support-help', label: 'Support & Help', icon: LifeBuoy },
     { href: '/admin/system', label: 'System Health', icon: Server },
     { href: '/admin/activity', label: 'Global Activity Log', icon: Activity },
     { href: '/admin/security', label: 'Security Audit', icon: Lock },

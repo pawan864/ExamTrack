@@ -86,6 +86,7 @@ export function DashboardLayout({
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
     pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/contact-administrator') ||
     isTestPlayer ||
     isPublicLandingPage ||
     isDedicatedPortal
