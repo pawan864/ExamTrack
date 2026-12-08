@@ -61,6 +61,8 @@ export function NavbarPlatformMenu() {
               <a
                 key={platform.id}
                 href={platform.href}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
                 className="group/item flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >

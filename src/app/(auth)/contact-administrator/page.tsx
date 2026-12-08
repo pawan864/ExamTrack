@@ -187,6 +187,11 @@ export default function ContactAdministratorPage() {
                   </button>
                 </div>
 
+                <p className="text-xs leading-relaxed text-emerald-900 dark:text-emerald-200 bg-emerald-100/70 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800/60 rounded-lg px-3.5 py-2.5 font-medium">
+                  Please save this 5-digit Query Number safely. Use it anytime under{" "}
+                  <strong>Check Status</strong> to track updates and view the administrator&apos;s resolution.
+                </p>
+
                 <div className="text-xs text-slate-500">
                   Submitted as <strong className="capitalize">{submitState.role}</strong> ({submitState.name})
                 </div>

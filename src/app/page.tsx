@@ -610,7 +610,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  <div className="relative w-full max-w-5xl mx-auto pb-8 sm:pb-16 md:pb-32">
  
  {/* Card 1 */}
- <a href="https://gcw-lms.vercel.app/" className="block group md:sticky md:top-24 z-10 mb-8 md:mb-12 bg-[#ecfdf5] dark:bg-[#0b1f1c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
+ <a href="https://gcw-lms.vercel.app/" target="_blank" rel="noopener noreferrer" className="block group md:sticky md:top-24 z-10 mb-8 md:mb-12 bg-[#ecfdf5] dark:bg-[#0b1f1c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-emerald-200 dark:border-emerald-800/60">LMS Portal</div>
  <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">Genz Career Wing</h3>
@@ -629,7 +629,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  </a>
 
  {/* Card 2 */}
- <a href="https://careersync-delta.vercel.app/" className="block group md:sticky md:top-32 z-20 mb-8 md:mb-12 bg-[#eef2ff] dark:bg-[#11152c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
+ <a href="https://careersync-delta.vercel.app/" target="_blank" rel="noopener noreferrer" className="block group md:sticky md:top-32 z-20 mb-8 md:mb-12 bg-[#eef2ff] dark:bg-[#11152c] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-indigo-200 dark:border-indigo-800/60">Collaboration & Placement</div>
  <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition-colors">CareerSync</h3>
@@ -648,7 +648,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  </a>
 
  {/* Card 3 */}
- <a href="https://exam-track-nine.vercel.app/" className="block group md:sticky md:top-40 z-30 mb-8 md:mb-12 bg-[#fff1f2] dark:bg-[#221017] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-rose-400 dark:hover:border-rose-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
+ <a href="https://exam-track-nine.vercel.app/" target="_blank" rel="noopener noreferrer" className="block group md:sticky md:top-40 z-30 mb-8 md:mb-12 bg-[#fff1f2] dark:bg-[#221017] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-rose-400 dark:hover:border-rose-700 flex flex-col md:flex-row items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-rose-200 dark:border-rose-800/60">Examination System</div>
  <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-rose-700 dark:group-hover:text-rose-300 transition-colors">Exam Track</h3>
@@ -667,7 +667,7 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  </a>
 
  {/* Card 4 */}
- <a href="https://findwise-desk.vercel.app/login" className="block group md:sticky md:top-48 z-40 mb-8 md:mb-12 bg-[#eff6ff] dark:bg-[#0e1a2b] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
+ <a href="https://findwise-desk.vercel.app/login" target="_blank" rel="noopener noreferrer" className="block group md:sticky md:top-48 z-40 mb-8 md:mb-12 bg-[#eff6ff] dark:bg-[#0e1a2b] rounded-3xl md:rounded-[2.5rem] p-6 sm:p-8 md:p-14 shadow-xl md:shadow-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-700 flex flex-col md:flex-row-reverse items-center gap-6 md:gap-12 transition-all hover:scale-[1.01] cursor-pointer">
  <div className="w-full md:w-1/2">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-widest mb-4 sm:mb-6 border border-blue-200 dark:border-blue-800/60">AI Equity Research Agent</div>
  <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-4 sm:mb-6 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">Findwise</h3>
