@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { BookOpen, ArrowLeft, GraduationCap, ShieldAlert, Eye, EyeOff } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -153,7 +154,12 @@ export default function LoginPage() {
                         {fieldErrors.identifier && <p className="text-xs text-red-500 font-medium">{fieldErrors.identifier}</p>}
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="password" className="text-xs text-slate-500 font-normal">Password</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="password" className="text-xs text-slate-500 font-normal">Password</Label>
+                          <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:underline">
+                            Forgot Password?
+                          </Link>
+                        </div>
                         <div className="relative">
                           <Input
                             id="password"
@@ -186,7 +192,8 @@ export default function LoginPage() {
                       {isPending ? "Signing in..." : "Login"}
                     </Button>
                   </form>
-                  <div className="text-center text-sm text-slate-500 mt-10">
+                  <SocialAuthButtons mode="login" />
+                  <div className="text-center text-sm text-slate-500 mt-7">
                     Don't have an account ? {" "}
                     <Link href="/register" className="text-blue-600 hover:underline">
                       Create new account
@@ -229,7 +236,12 @@ export default function LoginPage() {
                         {fieldErrors.identifier && <p className="text-xs text-red-500 font-medium">{fieldErrors.identifier}</p>}
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="password" className="text-xs text-slate-500 font-normal">Password</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="password" className="text-xs text-slate-500 font-normal">Password</Label>
+                          <Link href="/forgot-password" className="text-xs font-medium text-emerald-600 hover:underline">
+                            Forgot Password?
+                          </Link>
+                        </div>
                         <div className="relative">
                           <Input
                             id="password"

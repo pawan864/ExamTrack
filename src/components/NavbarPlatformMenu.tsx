@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ExternalLink, LayoutGrid, Clock } from 'lucide-react'
+import { ChevronDown, ExternalLink, Clock } from 'lucide-react'
 import { SUITE_PLATFORMS } from '@/lib/suite-platforms'
 
 export function NavbarPlatformMenu() {
@@ -38,13 +38,12 @@ export function NavbarPlatformMenu() {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className={`flex items-center gap-1.5 cursor-pointer transition-colors font-medium text-sm ${
+        className={`flex items-center gap-1 cursor-pointer transition-colors font-medium text-sm ${
           open
             ? 'text-teal-700 dark:text-teal-400'
             : 'text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400'
         }`}
       >
-        <LayoutGrid className="w-4 h-4 text-teal-600 dark:text-teal-400" />
         <span>Platform</span>
         <ChevronDown
           className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { BookOpen, CheckCircle2, TrendingUp, ShieldCheck, ArrowLeft, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { motion } from "framer-motion"
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -234,7 +235,9 @@ export default function RegisterPage() {
               </Button>
             </div>
             
-            <div className="text-center text-sm text-slate-500 mt-6">
+            <SocialAuthButtons mode="register" />
+
+            <div className="text-center text-sm text-slate-500 mt-5">
               Already have an account?{" "}
               <Link href="/login" className="text-emerald-600 hover:text-emerald-700 font-bold hover:underline transition-colors">
                 Sign in here

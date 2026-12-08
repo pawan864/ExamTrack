@@ -181,3 +181,83 @@ export async function clearCustomSession() {
 
   cookieStore.delete('session')
 }
+
+export async function resetPassword(prevState: any, formData: FormData) {
+  const role = ((formData.get('role') as string) || 'student').trim()
+  const identifier = ((formData.get('identifier') as string) || '').trim()
+  const fullName = ((formData.get('fullName') as string) || '').trim()
+  const newPassword = (formData.get('newPassword') as string) || ''
+  const confirmPassword = (formData.get('confirmPassword') as string) || ''
+
+  if (!['student', 'faculty'].includes(role)) {
+    return { error: 'Self-service password reset is available for Student and Faculty accounts.' }
+  }
+
+  if (!identifier || !fullName || !newPassword || !confirmPassword) {
+    return { error: 'All fields are required.' }
+  }
+
+  if (role === 'student' && !EMAIL_REGEX.test(identifier)) {
+    return { error: 'Please enter a valid registered email address.' }
+  }
+
+  if (fullName.length < 2) {
+    return { error: 'Please enter your registered full name.' }
+  }
+
+  if (!STRONG_PWD_REGEX.test(newPassword)) {
+    return {
+      error: 'New password must be at least 8 characters and include uppercase, lowercase, and a number.',
+    }
+  }
+
+  if (newPassword !== confirmPassword) {
+    return { error: 'Passwords do not match.' }
+  }
+
+  try {
+    await dbConnect()
+
+    const query: any = {
+      role,
+      name: { $regex: new RegExp(`^${escapeRegex(fullName)}$`, 'i') },
+    }
+
+    if (identifier.includes('@')) {
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    } else if (role === 'faculty') {
+      query.$or = [{ facultyId: identifier }, { mobile: identifier }]
+    } else {
+      query.email = { $regex: new RegExp(`^${escapeRegex(identifier.toLowerCase())}$`, 'i') }
+    }
+
+    const user = await User.findOne(query)
+    if (!user) {
+      return {
+        error: 'We could not verify an account matching that Email/ID and Full Name.',
+      }
+    }
+
+    if (user.status === 'blocked') {
+      return { error: 'This account is suspended. Please contact support.' }
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10)
+    user.needsPasswordChange = false
+    await user.save()
+
+    try {
+      await logActivity(user._id.toString(), 'PASSWORD_RESET', `Password reset via forgot-password (${role})`)
+    } catch (e) {
+      console.error('Activity log failed:', e)
+    }
+
+    return {
+      success: true,
+      message: 'Your password has been reset successfully. You can now sign in.',
+    }
+  } catch (err: any) {
+    console.error('[resetPassword] Error:', err)
+    return { error: err?.message || 'Failed to reset password. Please try again.' }
+  }
+}

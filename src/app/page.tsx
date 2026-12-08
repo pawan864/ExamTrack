@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { ThemeToggle } from "@/components/ThemeToggle";
 import StudentAchievers from '@/components/StudentAchievers';
-import { UploadCloud, Cpu, Laptop, Quote, BookOpen, Calendar, Trophy, ArrowRight, BrainCircuit, ShieldCheck, LineChart, Sparkles, CheckCircle2, Users, Rocket, Target, Handshake, Heart, Star, ChevronDown, Bot, MessageSquare, Globe, Mail, MessageCircle, Database, Cog, Blocks, Headset, Info, Phone, ExternalLink, Clock } from 'lucide-react'
+import { UploadCloud, Cpu, Laptop, Quote, BookOpen, Calendar, Trophy, ArrowRight, BrainCircuit, ShieldCheck, LineChart, Sparkles, CheckCircle2, Users, Rocket, Target, Handshake, Heart, Star, ChevronDown, Bot, MessageSquare, Globe, Mail, MessageCircle, Database, Cog, Blocks, Headset, Info, Phone, ExternalLink, Clock, Briefcase } from 'lucide-react'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
 
@@ -316,9 +316,46 @@ function LandingPage({ isLoggedIn }: { isLoggedIn?: boolean }) {
  </div>
  </div>
  
- <Link href="/careers" className="hover:text-teal-700 transition-colors">
- Careers
+ {/* Nav Item: Careers */}
+ <div className="relative group h-20 flex items-center">
+ <div className="flex items-center gap-1 cursor-pointer group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors">
+ Careers <ChevronDown className="w-4 h-4 transition-transform duration-200 group-hover:rotate-180"/>
+ </div>
+ <div className="absolute top-full left-1/2 -translate-x-1/2 w-[380px] bg-[#fdf7f0] dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 opacity-0 invisible translate-y-3 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-300 z-50 p-6 flex flex-col gap-6 cursor-default">
+ <div className="text-[11px] font-extrabold text-slate-800 dark:text-slate-300 tracking-widest uppercase mb-1">Join ExamTrack</div>
+
+ <Link href="/careers#open-roles" className="group/item flex gap-4 hover:bg-white dark:hover:bg-slate-800 p-3 -m-3 rounded-xl cursor-pointer transition-colors">
+ <div className="w-10 h-10 rounded-full bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center shrink-0">
+ <Briefcase className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+ </div>
+ <div>
+ <div className="text-sm font-bold text-slate-900 dark:text-white group-hover/item:text-[#0f766e] dark:group-hover/item:text-teal-400 transition-colors mb-0.5">Open Positions</div>
+ <div className="text-xs text-slate-700 dark:text-slate-400">Explore engineering, design &amp; support roles</div>
+ </div>
  </Link>
+
+ <Link href="/careers" className="group/item flex gap-4 hover:bg-white dark:hover:bg-slate-800 p-3 -m-3 rounded-xl cursor-pointer transition-colors">
+ <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0">
+ <Heart className="w-5 h-5 text-rose-600" />
+ </div>
+ <div>
+ <div className="text-sm font-bold text-slate-900 dark:text-white group-hover/item:text-[#0f766e] dark:group-hover/item:text-teal-400 transition-colors mb-0.5">Life &amp; Benefits</div>
+ <div className="text-xs text-slate-700 dark:text-slate-400">Remote-first culture &amp; team perks</div>
+ </div>
+ </Link>
+
+ <Link href="/about/team" className="group/item flex gap-4 hover:bg-white dark:hover:bg-slate-800 p-3 -m-3 rounded-xl cursor-pointer transition-colors">
+ <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center shrink-0">
+ <Users className="w-5 h-5 text-indigo-600" />
+ </div>
+ <div>
+ <div className="text-sm font-bold text-slate-900 dark:text-white group-hover/item:text-[#0f766e] dark:group-hover/item:text-teal-400 transition-colors mb-0.5">Our Team</div>
+ <div className="text-xs text-slate-700 dark:text-slate-400">Meet the educators &amp; builders behind ExamTrack</div>
+ </div>
+ </Link>
+ </div>
+ </div>
+
  <NavbarPlatformMenu />
  </nav>
  {/* Auth Buttons & Mobile Nav */}
