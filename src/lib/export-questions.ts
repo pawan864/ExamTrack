@@ -483,6 +483,11 @@ export function buildDocxBytes(set: ExportQuestionSet): Uint8Array {
     }
   })
 
+  const bytes = packageParagraphsToDocxBytes(paragraphs)
+  return bytes
+}
+
+function packageParagraphsToDocxBytes(paragraphs: string[]): Uint8Array {
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
@@ -513,8 +518,7 @@ export function buildDocxBytes(set: ExportQuestionSet): Uint8Array {
   ])
 }
 
-export function downloadQuestionsAsDocx(set: ExportQuestionSet) {
-  const bytes = buildDocxBytes(set)
+function triggerDocxDownload(bytes: Uint8Array, fileName: string) {
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -522,9 +526,241 @@ export function downloadQuestionsAsDocx(set: ExportQuestionSet) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = getSafeFileName(set.title, 'docx')
+  link.download = fileName
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function downloadQuestionsAsDocx(set: ExportQuestionSet) {
+  const bytes = buildDocxBytes(set)
+  triggerDocxDownload(bytes, getSafeFileName(set.title, 'docx'))
+}
+
+export interface ExportableLectureSlide {
+  slideNumber: number
+  title: string
+  subtitle?: string
+  bulletPoints: string[]
+  keyHighlight?: string
+  example?: string
+  speakerNotes?: string
+}
+
+export interface ExportLectureDeck {
+  title: string
+  platformName?: string
+  subject?: string
+  topic?: string
+  slides: ExportableLectureSlide[]
+}
+
+export async function downloadLectureSlidesAsPdf(deck: ExportLectureDeck) {
+  if (!deck.slides?.length) {
+    throw new Error('No slides available to export.')
+  }
+
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const marginX = 44
+  const maxWidth = pageWidth - marginX * 2
+  const bottomLimit = pageHeight - 48
+
+  deck.slides.forEach((slide, idx) => {
+    if (idx > 0) doc.addPage()
+    let y = 48
+
+    const ensureSpace = (needed: number) => {
+      if (y + needed > bottomLimit) {
+        doc.addPage()
+        y = 48
+      }
+    }
+
+    // Deck / slide header
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(79, 70, 229)
+    const metaParts = [
+      `SLIDE ${slide.slideNumber || idx + 1} OF ${deck.slides.length}`,
+      deck.platformName,
+      deck.subject,
+      deck.topic,
+    ].filter((v): v is string => Boolean(v && v.trim()))
+    doc.text(sanitizeForPdf(metaParts.join('  •  ')), marginX, y)
+    y += 18
+
+    // Slide Title
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(17)
+    doc.setTextColor(15, 23, 42)
+    const titleLines = doc.splitTextToSize(sanitizeForPdf(slide.title || `Slide ${idx + 1}`), maxWidth)
+    doc.text(titleLines, marginX, y)
+    y += titleLines.length * 21 + 4
+
+    // Subtitle
+    if (slide.subtitle) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(11)
+      doc.setTextColor(100, 116, 139)
+      const subLines = doc.splitTextToSize(sanitizeForPdf(slide.subtitle), maxWidth)
+      doc.text(subLines, marginX, y)
+      y += subLines.length * 15 + 6
+    }
+
+    doc.setDrawColor(203, 213, 225)
+    doc.line(marginX, y, pageWidth - marginX, y)
+    y += 18
+
+    // Bullet Points
+    if (Array.isArray(slide.bulletPoints)) {
+      slide.bulletPoints.forEach((pt, pIdx) => {
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(11)
+        doc.setTextColor(30, 41, 59)
+        const lines = doc.splitTextToSize(sanitizeForPdf(`${pIdx + 1}. ${pt}`), maxWidth - 10)
+        ensureSpace(lines.length * 15 + 8)
+        doc.text(lines, marginX + 6, y)
+        y += lines.length * 15 + 8
+      })
+    }
+
+    if (slide.keyHighlight) {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(10.5)
+      doc.setTextColor(180, 83, 9)
+      const hlLines = doc.splitTextToSize(sanitizeForPdf(`Key Highlight: ${slide.keyHighlight}`), maxWidth - 12)
+      ensureSpace(hlLines.length * 14 + 12)
+      y += 6
+      doc.text(hlLines, marginX + 6, y)
+      y += hlLines.length * 14 + 8
+    }
+
+    if (slide.example) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10.5)
+      doc.setTextColor(6, 95, 70)
+      const exLines = doc.splitTextToSize(sanitizeForPdf(`Example: ${slide.example}`), maxWidth - 12)
+      ensureSpace(exLines.length * 14 + 12)
+      y += 4
+      doc.text(exLines, marginX + 6, y)
+      y += exLines.length * 14 + 8
+    }
+
+    if (slide.speakerNotes) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(10)
+      doc.setTextColor(71, 85, 105)
+      const noteLines = doc.splitTextToSize(sanitizeForPdf(`Teaching Notes: ${slide.speakerNotes}`), maxWidth - 12)
+      ensureSpace(noteLines.length * 13 + 12)
+      y += 6
+      doc.text(noteLines, marginX + 6, y)
+    }
+  })
+
+  doc.save(getSafeFileName(`${deck.title || 'lecture_slides'}_slides`, 'pdf'))
+}
+
+export function downloadLectureSlidesAsDocx(deck: ExportLectureDeck) {
+  if (!deck.slides?.length) {
+    throw new Error('No slides available to export.')
+  }
+
+  const paragraphs: string[] = []
+  paragraphs.push(
+    makeDocxParagraph(deck.title || 'AI Lecture Notes', {
+      bold: true,
+      sizeHalfPt: 34,
+      color: '1E293B',
+      spaceAfterTwips: 100,
+    })
+  )
+
+  const metaParts = [deck.platformName, deck.subject, deck.topic, `${deck.slides.length} Slides`]
+    .filter((x): x is string => Boolean(x && x.trim()))
+    .join('  •  ')
+
+  if (metaParts) {
+    paragraphs.push(
+      makeDocxParagraph(metaParts, {
+        sizeHalfPt: 20,
+        color: '64748B',
+        spaceAfterTwips: 260,
+      })
+    )
+  }
+
+  deck.slides.forEach((slide, idx) => {
+    paragraphs.push(
+      makeDocxParagraph(`Slide ${slide.slideNumber || idx + 1}: ${slide.title}`, {
+        bold: true,
+        sizeHalfPt: 26,
+        color: '3730A3',
+        spaceAfterTwips: 80,
+      })
+    )
+
+    if (slide.subtitle) {
+      paragraphs.push(
+        makeDocxParagraph(slide.subtitle, {
+          sizeHalfPt: 21,
+          color: '475569',
+          spaceAfterTwips: 100,
+        })
+      )
+    }
+
+    if (Array.isArray(slide.bulletPoints)) {
+      slide.bulletPoints.forEach((pt, pIdx) => {
+        paragraphs.push(
+          makeDocxParagraph(`${pIdx + 1}. ${pt}`, {
+            sizeHalfPt: 21,
+            color: '1E293B',
+            indentLeftTwips: 360,
+            spaceAfterTwips: 80,
+          })
+        )
+      })
+    }
+
+    if (slide.keyHighlight) {
+      paragraphs.push(
+        makeDocxParagraph(`Key Highlight: ${slide.keyHighlight}`, {
+          bold: true,
+          sizeHalfPt: 20,
+          color: 'B45309',
+          indentLeftTwips: 360,
+          spaceAfterTwips: 80,
+        })
+      )
+    }
+
+    if (slide.example) {
+      paragraphs.push(
+        makeDocxParagraph(`Example: ${slide.example}`, {
+          sizeHalfPt: 20,
+          color: '065F46',
+          indentLeftTwips: 360,
+          spaceAfterTwips: 80,
+        })
+      )
+    }
+
+    if (slide.speakerNotes) {
+      paragraphs.push(
+        makeDocxParagraph(`Teaching Notes: ${slide.speakerNotes}`, {
+          sizeHalfPt: 19,
+          color: '64748B',
+          indentLeftTwips: 360,
+          spaceAfterTwips: 200,
+        })
+      )
+    }
+  })
+
+  const bytes = packageParagraphsToDocxBytes(paragraphs)
+  triggerDocxDownload(bytes, getSafeFileName(`${deck.title || 'lecture_slides'}_slides`, 'docx'))
 }

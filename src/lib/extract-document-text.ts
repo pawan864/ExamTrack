@@ -27,7 +27,7 @@ const EXTENSION_MIME_MAP: Record<string, string> = {
 }
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'bmp'])
-const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'json', 'log'])
+const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'json', 'log', 'cls'])
 
 export type GeminiFilePart =
   | { text: string }
