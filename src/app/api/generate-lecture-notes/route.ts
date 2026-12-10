@@ -101,28 +101,32 @@ export async function POST(req: Request) {
 
     const prompt = `${
       hasFile
-        ? `Convert the uploaded document / presentation / image / spreadsheet into a structured, clear, slide-wise teaching lecture of ${numSlides} slides so a teacher can teach it step by step in class.`
-        : `Create a structured, comprehensive, slide-wise teaching lecture of ${numSlides} slides so a teacher can teach this topic clearly in class.`
+        ? `Convert the uploaded document / presentation / image / spreadsheet into comprehensive, theoretical, whiteboard-style classroom lecture notes organized across ${numSlides} slides so a teacher can explain every concept deeply in class.`
+        : `Create comprehensive, theoretical, whiteboard-style classroom lecture notes organized across ${numSlides} slides so a teacher can explain every concept deeply in class.`
     }
 
 ${contextLines}
+
+Important style rules:
+- Write clear, in-depth theoretical notes meant for teaching on a classroom whiteboard (NOT MCQ options, NOT quiz questions, NOT one-word fragments).
+- Explain definitions, intuition, underlying principles, step-by-step logic, and real-world/academic connections in well-crafted teaching statements.
 
 Return ONLY a valid JSON array of ${numSlides} slide objects. Do not include markdown fences.
 Each slide MUST follow this exact JSON schema:
 [
   {
     "slideNumber": 1,
-    "title": "Clear Slide Heading",
-    "subtitle": "Short sub-heading or section label",
+    "title": "Clear Conceptual Heading",
+    "subtitle": "Theoretical Sub-heading or Core Theme",
     "bulletPoints": [
-      "Concise teaching point 1",
-      "Concise teaching point 2",
-      "Concise teaching point 3",
-      "Concise teaching point 4"
+      "Concept / Definition: Clear theoretical explanation in full, natural teaching prose.",
+      "Mechanism / Principle: Detailed explanation of how or why it works.",
+      "Key Properties / Conditions: Important theoretical rules, assumptions, or relationships.",
+      "Comparison / Context: How this connects to broader concepts in the subject."
     ],
-    "keyHighlight": "Core formula, rule, definition, or key takeaway (empty string if none)",
-    "example": "Short practical example or solved sample (empty string if none)",
-    "speakerNotes": "Clear teacher explanation & talking points to explain this slide to students"
+    "keyHighlight": "Core law, formula, equation, theorem, or formal definition to write prominently on the whiteboard (empty string if none)",
+    "example": "Detailed step-by-step classroom illustration or solved example written out clearly (empty string if none)",
+    "speakerNotes": "Detailed spoken lecture narrative and board-teaching tips for the teacher to explain this slide to students"
   }
 ]`
 

@@ -1,32 +1,34 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   ChevronDown,
-  BookOpen,
-  Palette,
-  Sun,
-  Moon,
-  Check,
-  X,
-  ZoomIn,
-  ZoomOut,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  LogOut,
   RotateCcw,
+  Maximize,
+  Minimize,
+  LayoutGrid,
+  Plus,
+  Minus,
+  Moon,
+  Sun,
+  Palette,
+  Check,
+  Image as ImageIcon,
   Download,
   FileText,
-  Presentation,
+  BookOpen,
   Sparkles,
   Lightbulb,
-  MessageSquareText,
-  Maximize2,
-  Minimize2,
-  User as UserIcon,
-  LogOut,
-  LayoutGrid,
+  PenTool,
+  Eraser,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { PLATFORM_THEMES, PLATFORM_WALLPAPERS } from '@/lib/platform-themes'
 import { downloadLectureSlidesAsPdf, downloadLectureSlidesAsDocx } from '@/lib/export-questions'
 
@@ -54,634 +56,955 @@ interface LectureSlidesPlayerProps {
   onClose: () => void
 }
 
+function renderTheoryPoint(point: string, accentColor: string, isDark: boolean) {
+  const colonIdx = point.indexOf(':')
+  const hasLeadTerm = colonIdx > 0 && colonIdx <= 42 && !point.slice(0, colonIdx).includes('http')
+
+  if (hasLeadTerm) {
+    const term = point.slice(0, colonIdx).trim()
+    const body = point.slice(colonIdx + 1).trim()
+    return (
+      <div className="leading-relaxed text-sm sm:text-base md:text-[17px] text-slate-800 dark:text-slate-100">
+        <span
+          className="font-bold mr-1.5"
+          style={{ color: isDark ? '#e2e8f0' : accentColor }}
+        >
+          {term}:
+        </span>
+        <span>{body}</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="leading-relaxed text-sm sm:text-base md:text-[17px] text-slate-800 dark:text-slate-100">
+      {point}
+    </div>
+  )
+}
+
 export default function LectureSlidesPlayer({
   title,
-  platformName,
+  platformName = 'GenZ Career Wing',
   subject,
   topic,
   sourceFileName,
   slides,
-  teacherName = 'Faculty Presenter',
-  teacherEmail = '',
+  teacherName = 'Faculty',
   storageKey,
   onClose,
 }: LectureSlidesPlayerProps) {
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [showSpeakerNotes, setShowSpeakerNotes] = useState(true)
-  const [showNavigator, setShowNavigator] = useState(true)
-  const [headerCollapsed, setHeaderCollapsed] = useState(false)
-  const [zoom, setZoom] = useState(100)
-  const [isDark, setIsDark] = useState(false)
-  const [selectedThemeId, setSelectedThemeId] = useState('indigo')
-  const [selectedWallpaperId, setSelectedWallpaperId] = useState('clean')
-  const [showColorPicker, setShowColorPicker] = useState(false)
-  const [showProfileMenu, setShowProfileMenu] = useState(false)
-  const [showDownloadMenu, setShowDownloadMenu] = useState(false)
+  const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
+  const [showNotesMap, setShowNotesMap] = useState<Record<number, boolean>>({})
+  const [revealAllNotes, setRevealAllNotes] = useState(false)
+  const [boardNotes, setBoardNotes] = useState<Record<number, string>>({})
+  const [showScratchpad, setShowScratchpad] = useState(false)
+  const [isFinished, setIsFinished] = useState(false)
+  const [hydratedStorageKey, setHydratedStorageKey] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [colorPickerOpen, setColorPickerOpen] = useState(false)
+  const [pickerTab, setPickerTab] = useState<'colors' | 'wallpapers'>('colors')
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [hydrated, setHydrated] = useState(false)
-
   const colorPickerRef = useRef<HTMLDivElement>(null)
   const profileMenuRef = useRef<HTMLDivElement>(null)
-  const downloadMenuRef = useRef<HTMLDivElement>(null)
-
-  const activeTheme = PLATFORM_THEMES.find((t) => t.id === selectedThemeId) || PLATFORM_THEMES[0]
-  const activeWallpaper = PLATFORM_WALLPAPERS.find((w) => w.id === selectedWallpaperId) || PLATFORM_WALLPAPERS[0]
-
-  // Close popups on outside click or Escape
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (showColorPicker && colorPickerRef.current && !colorPickerRef.current.contains(target)) {
-        setShowColorPicker(false)
-      }
-      if (showProfileMenu && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
-        setShowProfileMenu(false)
-      }
-      if (showDownloadMenu && downloadMenuRef.current && !downloadMenuRef.current.contains(target)) {
-        setShowDownloadMenu(false)
-      }
-    }
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowColorPicker(false)
-        setShowProfileMenu(false)
-        setShowDownloadMenu(false)
-      }
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEsc)
-    }
-  }, [showColorPicker, showProfileMenu, showDownloadMenu])
-
-  // Restore sessionStorage state on mount
-  useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') {
-      setHydrated(true)
-      return
-    }
-    try {
-      const raw = sessionStorage.getItem(storageKey)
-      if (raw) {
-        const saved = JSON.parse(raw)
-        if (typeof saved.currentIndex === 'number' && saved.currentIndex >= 0 && saved.currentIndex < slides.length) {
-          setCurrentIndex(saved.currentIndex)
-        }
-        if (typeof saved.showSpeakerNotes === 'boolean') setShowSpeakerNotes(saved.showSpeakerNotes)
-        if (typeof saved.showNavigator === 'boolean') setShowNavigator(saved.showNavigator)
-        if (typeof saved.zoom === 'number') setZoom(saved.zoom)
-        if (typeof saved.isDark === 'boolean') setIsDark(saved.isDark)
-        if (typeof saved.selectedThemeId === 'string') setSelectedThemeId(saved.selectedThemeId)
-        if (typeof saved.selectedWallpaperId === 'string') setSelectedWallpaperId(saved.selectedWallpaperId)
-      }
-    } catch {
-      // ignore invalid sessionStorage state
-    } finally {
-      setHydrated(true)
-    }
-  }, [storageKey, slides.length])
-
-  // Persist sessionStorage state
-  useEffect(() => {
-    if (!hydrated || !storageKey || typeof window === 'undefined') return
-    try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({
-          currentIndex,
-          showSpeakerNotes,
-          showNavigator,
-          zoom,
-          isDark,
-          selectedThemeId,
-          selectedWallpaperId,
-        })
-      )
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [
-    hydrated,
-    storageKey,
-    currentIndex,
-    showSpeakerNotes,
-    showNavigator,
-    zoom,
-    isDark,
-    selectedThemeId,
-    selectedWallpaperId,
-  ])
-
-  const goPrev = useCallback(() => {
-    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : prev))
-  }, [])
-
-  const goNext = useCallback(() => {
-    setCurrentIndex((prev) => (prev < slides.length - 1 ? prev + 1 : prev))
-  }, [slides.length])
-
-  // Arrow keys navigation
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-        e.preventDefault()
-        goNext()
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault()
-        goPrev()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [goNext, goPrev])
+  const [cardScale, setCardScale] = useState(1)
+  const [isDark, setIsDark] = useState(false)
+  const [themeId, setThemeId] = useState('royal-purple')
+  const [wallpaperId, setWallpaperId] = useState('default')
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false)
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    setIsDark(document.documentElement.classList.contains('dark'))
+    const savedTheme = localStorage.getItem('examPlatformThemeColor')
+    if (savedTheme && PLATFORM_THEMES.some((t) => t.id === savedTheme)) {
+      setThemeId(savedTheme)
+    }
+    const savedWallpaper = localStorage.getItem('examPlatformWallpaper')
+    if (savedWallpaper && PLATFORM_WALLPAPERS.some((w) => w.id === savedWallpaper)) {
+      setWallpaperId(savedWallpaper)
+    }
+    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', onFsChange)
     return () => document.removeEventListener('fullscreenchange', onFsChange)
   }, [])
 
+  // Close color picker or profile dropdown whenever user clicks outside or presses Escape
+  useEffect(() => {
+    if (!colorPickerOpen && !menuOpen) return
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+
+      if (colorPickerOpen && colorPickerRef.current && !colorPickerRef.current.contains(target)) {
+        setColorPickerOpen(false)
+      }
+      if (menuOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setColorPickerOpen(false)
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick, true)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick, true)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [colorPickerOpen, menuOpen])
+
+  // Restore active slide & notes state from sessionStorage so refresh stays on the exact slide
+  useEffect(() => {
+    if (!storageKey) return
+    try {
+      const saved = sessionStorage.getItem(storageKey)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (
+          typeof parsed.currentSlideIndex === 'number' &&
+          parsed.currentSlideIndex >= 0 &&
+          parsed.currentSlideIndex < slides.length
+        ) {
+          setCurrentSlideIndex(parsed.currentSlideIndex)
+        }
+        if (parsed.showNotesMap && typeof parsed.showNotesMap === 'object') {
+          setShowNotesMap(parsed.showNotesMap)
+        }
+        if (typeof parsed.revealAllNotes === 'boolean') setRevealAllNotes(parsed.revealAllNotes)
+        if (parsed.boardNotes && typeof parsed.boardNotes === 'object') setBoardNotes(parsed.boardNotes)
+        if (typeof parsed.showScratchpad === 'boolean') setShowScratchpad(parsed.showScratchpad)
+        if (typeof parsed.isFinished === 'boolean') setIsFinished(parsed.isFinished)
+      }
+    } catch {
+      // Ignore corrupt sessionStorage
+    } finally {
+      setHydratedStorageKey(storageKey)
+    }
+  }, [storageKey, slides.length])
+
+  useEffect(() => {
+    if (!storageKey || hydratedStorageKey !== storageKey) return
+    try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          currentSlideIndex,
+          showNotesMap,
+          revealAllNotes,
+          boardNotes,
+          showScratchpad,
+          isFinished,
+        })
+      )
+    } catch {
+      // Ignore storage errors
+    }
+  }, [
+    storageKey,
+    hydratedStorageKey,
+    currentSlideIndex,
+    showNotesMap,
+    revealAllNotes,
+    boardNotes,
+    showScratchpad,
+    isFinished,
+  ])
+
+  // Keyboard navigation (Left / Right arrows when not typing in textarea)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault()
+        setCurrentSlideIndex((p) => Math.min(slides.length - 1, p + 1))
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault()
+        setCurrentSlideIndex((p) => Math.max(0, p - 1))
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [slides.length])
+
+  const activeTheme = PLATFORM_THEMES.find((t) => t.id === themeId) || PLATFORM_THEMES[0]
+  const activeWallpaper = PLATFORM_WALLPAPERS.find((w) => w.id === wallpaperId) || PLATFORM_WALLPAPERS[0]
+  const activeBackgroundStyle = activeWallpaper.getStyle(isDark, activeTheme)
+
+  const toggleDarkMode = () => {
+    const nextDark = !document.documentElement.classList.contains('dark')
+    if (nextDark) {
+      document.documentElement.classList.add('dark')
+      localStorage.setItem('theme', 'dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+      localStorage.setItem('theme', 'light')
+    }
+    setIsDark(nextDark)
+  }
+
+  const handleSelectColorTheme = (id: string) => {
+    setThemeId(id)
+    localStorage.setItem('examPlatformThemeColor', id)
+  }
+
+  const handleSelectWallpaper = (id: string) => {
+    setWallpaperId(id)
+    localStorage.setItem('examPlatformWallpaper', id)
+  }
+
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen()
+        await document.documentElement.requestFullscreen?.()
       } else {
-        await document.exitFullscreen()
+        await document.exitFullscreen?.()
       }
     } catch {
-      // ignore browser fullscreen restriction
+      // Ignore fullscreen denial
     }
   }
 
-  const currentSlide = slides[currentIndex] || slides[0]
-  const progressPercent = slides.length > 0 ? Math.round(((currentIndex + 1) / slides.length) * 100) : 0
+  const handleExitClick = async () => {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {})
+    }
+    onClose()
+  }
 
-  const wallpaperStyle = activeWallpaper.getStyle(isDark, activeTheme)
+  const handleReset = () => {
+    setShowNotesMap({})
+    setRevealAllNotes(false)
+    setBoardNotes({})
+    setShowScratchpad(false)
+    setCurrentSlideIndex(0)
+    setIsFinished(false)
+    if (storageKey) {
+      try {
+        sessionStorage.removeItem(storageKey)
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  const handleClearBoardNote = () => {
+    setBoardNotes((prev) => {
+      const next = { ...prev }
+      delete next[currentSlideIndex]
+      return next
+    })
+  }
+
+  const handleToggleSlideNotes = () => {
+    setShowNotesMap((prev) => ({
+      ...prev,
+      [currentSlideIndex]: !prev[currentSlideIndex],
+    }))
+  }
+
+  if (!slides.length) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center"
+        style={{ background: isDark ? activeTheme.pageBgDark : activeTheme.pageBgLight }}
+      >
+        <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+          No slides found in this AI Lecture deck.
+        </p>
+        <Button
+          onClick={handleExitClick}
+          style={{ backgroundColor: activeTheme.accent }}
+          className="text-white"
+        >
+          Back to Online Lecture Creation
+        </Button>
+      </div>
+    )
+  }
+
+  const currentSlide = slides[currentSlideIndex] || slides[0]
+  const totalSlides = slides.length
+  const progressPercent = Math.round(((currentSlideIndex + 1) / totalSlides) * 100)
+  const isSpeakerNotesVisible = Boolean(showNotesMap[currentSlideIndex] || revealAllNotes)
+
+  const headerPrimaryLabel = title || 'AI Lecture Notes'
+  const headerTopic = topic && topic !== headerPrimaryLabel ? topic : ''
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden transition-colors duration-300"
-      style={{
-        backgroundColor: isDark ? activeTheme.pageBgDark : activeTheme.pageBgLight,
-        color: isDark ? '#f1f5f9' : '#0f172a',
-        ...wallpaperStyle,
-      }}
+      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col transition-colors duration-300"
+      style={activeBackgroundStyle}
     >
-      {/* Decorative ambient blob */}
-      <div
-        className="pointer-events-none fixed -top-40 -right-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-25"
-        style={{ background: activeTheme.blobColor }}
-      />
+      {/* Decorative soft background waves (for Clean Theme) */}
+      {wallpaperId === 'default' && (
+        <div className="pointer-events-none fixed inset-0 overflow-hidden">
+          <div
+            className="absolute -bottom-32 -left-24 w-[520px] h-[320px] rounded-full blur-2xl opacity-25 dark:opacity-15"
+            style={{ backgroundColor: activeTheme.blobColor }}
+          />
+          <div
+            className="absolute -bottom-24 right-[-10%] w-[620px] h-[340px] rounded-full blur-2xl opacity-25 dark:opacity-15"
+            style={{ backgroundColor: activeTheme.blobColor }}
+          />
+        </div>
+      )}
 
-      {/* Header */}
-      {!headerCollapsed ? (
-        <header
-          className={`relative z-30 bg-gradient-to-r ${activeTheme.headerFrom} ${activeTheme.headerVia} ${activeTheme.headerTo} text-white shadow-lg`}
+      {/* FLOATING EXPAND BUTTON WHEN TOP NAVBAR IS COLLAPSED */}
+      {isHeaderCollapsed && (
+        <button
+          type="button"
+          onClick={() => setIsHeaderCollapsed(false)}
+          title="Show Top Bar"
+          style={{ backgroundColor: activeTheme.accent }}
+          className="fixed top-3 right-4 z-30 w-9 h-9 rounded-full shadow-lg border border-white/30 text-white flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            {/* Left: Platform + Title */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/20 shrink-0">
-                <Presentation className="w-5 h-5 text-white" />
+          <ChevronDown className="w-4 h-4" />
+        </button>
+      )}
+
+      {/* TOP THEMED HEADER BANNER (Exact match to ExamPlatformPlayer) */}
+      {!isHeaderCollapsed && (
+        <header
+          className="relative z-20 shrink-0 text-white shadow-lg rounded-b-2xl sm:rounded-b-[24px] transition-all duration-300"
+          style={{
+            background: `linear-gradient(to right, ${activeTheme.headerFrom}, ${activeTheme.headerVia}, ${activeTheme.headerTo})`,
+          }}
+        >
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-8 py-2 sm:py-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3">
+            {/* Left: Logo + Brand + Meta Info */}
+            <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 w-full sm:w-auto sm:flex-initial">
+              <div className="w-8 h-7 sm:w-11 sm:h-10 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 64 52" className="w-8 h-7 sm:w-11 sm:h-10 drop-shadow-md" fill="none">
+                  <path d="M32 4L4 16L32 28L60 16L32 4Z" fill="#FFFFFF" />
+                  <path d="M14 21V31C14 35 22 39 32 39C42 39 50 35 50 31V21L32 28.5L14 21Z" fill="#E9D5FF" />
+                  <path d="M56 18V32" stroke="#FACC15" strokeWidth="2.5" strokeLinecap="round" />
+                  <circle cx="56" cy="34" r="2.5" fill="#FACC15" />
+                  <path
+                    d="M8 33C16 33 25 36 32 42C39 36 48 33 56 33V45C48 45 39 47 32 51C25 47 16 45 8 45V33Z"
+                    fill="#FBBF24"
+                  />
+                  <path
+                    d="M11 35C18 35 25 38 32 43C39 38 46 35 53 35V42.5C46 42.5 39 44.5 32 48.5C25 44.5 18 42.5 11 42.5V35Z"
+                    fill="#FEF3C7"
+                  />
+                </svg>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">
-                    {platformName || 'AI Lecture Deck'}
-                  </span>
+
+              <div className="min-w-0 flex-1 sm:flex-initial">
+                <h1 className="text-base sm:text-2xl font-extrabold tracking-tight text-white leading-tight truncate">
+                  {platformName || 'GenZ Career Wing'}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-0.5 text-[11px] sm:text-sm text-white/90 mt-0.5 font-medium">
+                  <span className="truncate max-w-full">{headerPrimaryLabel}</span>
                   {subject && (
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/20 text-white/90">
-                      {subject}
-                    </span>
+                    <>
+                      <span className="text-white/50">|</span>
+                      <span className="truncate max-w-full">Subject: {subject}</span>
+                    </>
                   )}
+                  {headerTopic && (
+                    <>
+                      <span className="text-white/50">|</span>
+                      <span className="text-[#fde047] font-semibold break-words">Topic: {headerTopic}</span>
+                    </>
+                  )}
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] sm:text-[11px] font-semibold text-white">
+                    Whiteboard Notes
+                  </span>
                   {sourceFileName && (
-                    <span className="hidden md:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/85 truncate max-w-[200px]">
-                      <FileText className="w-3 h-3 shrink-0" />
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-[10px] sm:text-[11px] font-medium text-white/90 truncate max-w-[180px]">
                       {sourceFileName}
                     </span>
                   )}
                 </div>
-                <h1 className="text-base sm:text-lg font-bold tracking-tight truncate mt-0.5">
-                  {title}
-                </h1>
               </div>
             </div>
 
-            {/* Right controls */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Slide counter pill */}
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-white/20 text-xs font-bold">
-                <span>Slide {currentIndex + 1}</span>
-                <span className="text-white/60">/</span>
-                <span>{slides.length}</span>
-              </div>
-
-              {/* Zoom controls */}
-              <div className="hidden md:flex items-center gap-1 bg-white/15 border border-white/20 rounded-xl px-1.5 py-1">
+            {/* Right: Card Size (- / +), Dark Mode, 20-Color Picker, Teacher Profile, Exit, Collapse */}
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1 sm:gap-3 relative w-full sm:w-auto pt-1.5 sm:pt-0 border-t border-white/15 sm:border-t-0">
+              {/* - and + Card Size Controls */}
+              <div className="flex items-center gap-0.5 sm:gap-1 bg-white/10 border border-white/20 rounded-lg sm:rounded-xl px-1 sm:px-1.5 py-0.5 sm:py-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(80, z - 10))}
-                  className="p-1 hover:bg-white/15 rounded-lg transition-colors"
-                  title="Zoom Out"
+                  onClick={() => setCardScale((s) => Math.max(0.7, +(s - 0.05).toFixed(2)))}
+                  disabled={cardScale <= 0.7}
+                  title="Decrease board size"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md sm:rounded-lg flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
-                  <ZoomOut className="w-3.5 h-3.5" />
+                  <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
-                <span className="text-xs font-semibold px-1.5 min-w-[40px] text-center">{zoom}%</span>
+                <span className="text-[10px] sm:text-xs font-bold text-white/95 w-7 sm:w-10 text-center select-none">
+                  {Math.round(cardScale * 100)}%
+                </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(140, z + 10))}
-                  className="p-1 hover:bg-white/15 rounded-lg transition-colors"
-                  title="Zoom In"
+                  onClick={() => setCardScale((s) => Math.min(1.25, +(s + 0.05).toFixed(2)))}
+                  disabled={cardScale >= 1.25}
+                  title="Increase board size"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md sm:rounded-lg flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
-                {zoom !== 100 && (
-                  <button
-                    type="button"
-                    onClick={() => setZoom(100)}
-                    className="p-1 hover:bg-white/15 rounded-lg transition-colors"
-                    title="Reset Zoom"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
 
-              {/* Toggle Speaker Notes */}
+              {/* Dark Mode Toggle Button */}
               <button
                 type="button"
-                onClick={() => setShowSpeakerNotes((v) => !v)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
-                  showSpeakerNotes
-                    ? 'bg-white text-slate-900 border-white'
-                    : 'bg-white/15 text-white border-white/20 hover:bg-white/25'
-                }`}
-                title="Toggle Teaching / Speaker Notes"
+                onClick={toggleDarkMode}
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
               >
-                <MessageSquareText className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Notes</span>
+                {isDark ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
               </button>
 
-              {/* Toggle Slide Navigator */}
-              <button
-                type="button"
-                onClick={() => setShowNavigator((v) => !v)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
-                  showNavigator
-                    ? 'bg-white text-slate-900 border-white'
-                    : 'bg-white/15 text-white border-white/20 hover:bg-white/25'
-                }`}
-                title="Toggle Slide Navigator"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Slides</span>
-              </button>
-
-              {/* Download Menu */}
-              <div className="relative" ref={downloadMenuRef}>
+              {/* 20-Color Platform Theme Picker */}
+              <div ref={colorPickerRef} className="sm:relative">
                 <button
                   type="button"
                   onClick={() => {
-                    setShowDownloadMenu((v) => !v)
-                    setShowColorPicker(false)
-                    setShowProfileMenu(false)
+                    setColorPickerOpen((p) => !p)
+                    setMenuOpen(false)
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold transition-colors"
-                  title="Download Slide Notes"
+                  title="Change Platform Color & Wallpaper (20 themes)"
+                  className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center gap-1 sm:gap-2 text-white transition-colors cursor-pointer shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Export</span>
+                  <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <span
+                    className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border border-white/80 shrink-0"
+                    style={{ backgroundColor: activeTheme.swatch }}
+                  />
                 </button>
-                {showDownloadMenu && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50">
+
+                {colorPickerOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-[min(320px,calc(100vw-1.75rem))] sm:w-80 max-h-[75vh] overflow-y-auto bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-3.5 sm:p-4 z-50">
+                    {/* Tab Switcher: Colors (20) | Wallpapers (20) */}
+                    <div className="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-3">
+                      <button
+                        type="button"
+                        onClick={() => setPickerTab('colors')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                          pickerTab === 'colors'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                        }`}
+                      >
+                        <Palette className="w-3.5 h-3.5" /> Colors ({PLATFORM_THEMES.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPickerTab('wallpapers')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                          pickerTab === 'wallpapers'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                        }`}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" /> Wallpapers ({PLATFORM_WALLPAPERS.length})
+                      </button>
+                    </div>
+
+                    {pickerTab === 'colors' ? (
+                      <>
+                        <div className="flex items-center justify-between mb-2.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Theme Color
+                          </span>
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {activeTheme.name}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-2.5">
+                          {PLATFORM_THEMES.map((t) => {
+                            const isSelectedTheme = t.id === activeTheme.id
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => handleSelectColorTheme(t.id)}
+                                title={t.name}
+                                className={`w-11 h-10 rounded-xl flex items-center justify-center transition-transform hover:scale-110 cursor-pointer border-2 ${
+                                  isSelectedTheme
+                                    ? 'border-slate-900 dark:border-white scale-105 shadow-md'
+                                    : 'border-white dark:border-slate-800 shadow-sm'
+                                }`}
+                                style={{
+                                  background: `linear-gradient(135deg, ${t.headerFrom}, ${t.swatch})`,
+                                }}
+                              >
+                                {isSelectedTheme && <Check className="w-4 h-4 text-white drop-shadow" />}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between mb-2.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Background Wallpaper
+                          </span>
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {activeWallpaper.name}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
+                          {PLATFORM_WALLPAPERS.map((w) => {
+                            const isSelectedWp = w.id === activeWallpaper.id
+                            return (
+                              <button
+                                key={w.id}
+                                type="button"
+                                onClick={() => handleSelectWallpaper(w.id)}
+                                title={w.name}
+                                className={`group flex flex-col items-center gap-1 rounded-xl p-1 border transition-all cursor-pointer ${
+                                  isSelectedWp
+                                    ? 'border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-800'
+                                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                                }`}
+                              >
+                                <div
+                                  className="w-full h-10 rounded-lg relative flex items-center justify-center overflow-hidden border border-black/10"
+                                  style={w.getStyle(isDark, activeTheme)}
+                                >
+                                  {isSelectedWp && (
+                                    <span className="w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center">
+                                      <Check className="w-3 h-3" />
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-medium text-slate-700 dark:text-slate-300 truncate w-full text-center">
+                                  {w.name}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Teacher Profile + Controls */}
+              <div ref={profileMenuRef} className="flex items-center gap-1 sm:gap-4 border-l border-white/20 sm:border-white/25 pl-1.5 sm:pl-4 relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen((prev) => !prev)
+                    setColorPickerOpen(false)
+                  }}
+                  className="flex items-center gap-1 sm:gap-3 text-left rounded-lg sm:rounded-xl px-1 sm:px-2 py-0.5 sm:py-1 hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-white/95 border-2 border-white/80 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                    <span className="font-extrabold text-xs sm:text-base" style={{ color: activeTheme.accent }}>
+                      {teacherName ? teacherName.charAt(0).toUpperCase() : 'T'}
+                    </span>
+                  </div>
+                  <div className="leading-tight hidden sm:block">
+                    <div className="text-xs text-white/75 font-medium">Teacher:</div>
+                    <div className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
+                      <span className="truncate max-w-[130px] sm:max-w-[170px]">{teacherName}</span>
+                      <ChevronDown className="w-4 h-4 text-white/80" />
+                    </div>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-white/80 sm:hidden" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExitClick}
+                  title="Back to Online Lecture Creation"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 w-7 h-7 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Exit</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHeaderCollapsed(true)
+                    setMenuOpen(false)
+                    setColorPickerOpen(false)
+                  }}
+                  title="Collapse Top Bar (Show only Whiteboard Card)"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
+                >
+                  <ChevronUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-56 sm:w-64 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevealAllNotes((p) => !p)
+                        setMenuOpen(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      {revealAllNotes ? (
+                        <EyeOff className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      ) : (
+                        <Eye className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      )}
+                      {revealAllNotes ? 'Hide All Teaching Notes' : 'Show All Teaching Notes'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaletteOpen((p) => !p)
+                        setMenuOpen(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <LayoutGrid className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      {paletteOpen ? 'Hide Slide Navigator' : 'Jump to Slide'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowScratchpad((p) => !p)
+                        setMenuOpen(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <PenTool className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      {showScratchpad ? 'Hide Board Pad' : 'Show Board Pad'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         downloadLectureSlidesAsPdf({ title, subject, topic, platformName, slides })
-                        setShowDownloadMenu(false)
+                        setMenuOpen(false)
                       }}
-                      className="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
                     >
                       <FileText className="w-4 h-4 text-rose-500" />
-                      Download as PDF
+                      Download Notes (PDF)
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         downloadLectureSlidesAsDocx({ title, subject, topic, platformName, slides })
-                        setShowDownloadMenu(false)
+                        setMenuOpen(false)
                       }}
-                      className="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
                     >
-                      <BookOpen className="w-4 h-4 text-blue-500" />
-                      Download Word (.docx)
+                      <Download className="w-4 h-4 text-blue-600" />
+                      Download Notes (Word)
                     </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Theme & Wallpaper Picker */}
-              <div className="relative" ref={colorPickerRef}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowColorPicker((v) => !v)
-                    setShowProfileMenu(false)
-                    setShowDownloadMenu(false)
-                  }}
-                  className="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 transition-colors"
-                  title="Theme & Wallpaper"
-                >
-                  <Palette className="w-4 h-4" />
-                </button>
-
-                {showColorPicker && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-50 max-h-[78vh] overflow-y-auto">
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Appearance
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsDark((d) => !d)}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold"
-                      >
-                        {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-600" />}
-                        {isDark ? 'Light Mode' : 'Dark Mode'}
-                      </button>
-                    </div>
-
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Color Theme ({PLATFORM_THEMES.length})
-                    </p>
-                    <div className="grid grid-cols-5 gap-2 mb-4">
-                      {PLATFORM_THEMES.map((theme) => (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => setSelectedThemeId(theme.id)}
-                          title={theme.name}
-                          className={`h-8 rounded-lg flex items-center justify-center border-2 transition-transform hover:scale-105 ${
-                            selectedThemeId === theme.id ? 'border-slate-900 dark:border-white scale-105' : 'border-transparent'
-                          }`}
-                          style={{ backgroundColor: theme.swatch }}
-                        >
-                          {selectedThemeId === theme.id && <Check className="w-4 h-4 text-white drop-shadow" />}
-                        </button>
-                      ))}
-                    </div>
-
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                      Wallpaper ({PLATFORM_WALLPAPERS.length})
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {PLATFORM_WALLPAPERS.map((wp) => (
-                        <button
-                          key={wp.id}
-                          type="button"
-                          onClick={() => setSelectedWallpaperId(wp.id)}
-                          className={`px-2.5 py-1.5 rounded-lg text-left text-xs font-medium border transition-colors ${
-                            selectedWallpaperId === wp.id
-                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold'
-                              : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          {wp.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Fullscreen */}
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 transition-colors"
-                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              >
-                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              </button>
-
-              {/* Profile Menu */}
-              <div className="relative" ref={profileMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowProfileMenu((v) => !v)
-                    setShowColorPicker(false)
-                    setShowDownloadMenu(false)
-                  }}
-                  className="w-8 h-8 rounded-xl bg-white/20 hover:bg-white/30 border border-white/25 flex items-center justify-center text-xs font-bold transition-colors"
-                  title={teacherName}
-                >
-                  {teacherName.charAt(0).toUpperCase()}
-                </button>
-                {showProfileMenu && (
-                  <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 p-3 z-50">
-                    <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                      <div
-                        className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm"
-                        style={{ backgroundColor: activeTheme.accent }}
-                      >
-                        <UserIcon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold truncate">{teacherName}</p>
-                        {teacherEmail && <p className="text-[11px] text-slate-500 truncate">{teacherEmail}</p>}
-                      </div>
-                    </div>
                     <button
                       type="button"
-                      onClick={onClose}
-                      className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                      onClick={() => {
+                        toggleFullscreen()
+                        setMenuOpen(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      {isFullscreen ? (
+                        <Minimize className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      ) : (
+                        <Maximize className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      )}
+                      {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleReset()
+                        setMenuOpen(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" style={{ color: activeTheme.accent }} />
+                      Reset Lecture Session
+                    </button>
+                    <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                    <button
+                      type="button"
+                      onClick={handleExitClick}
+                      className="w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2.5 cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
-                      Exit Lecture Slides
+                      Back to Online Lecture Creation
                     </button>
                   </div>
                 )}
               </div>
-
-              {/* Collapse header */}
-              <button
-                type="button"
-                onClick={() => setHeaderCollapsed(true)}
-                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 transition-colors"
-                title="Collapse Header (Focus Presentation Mode)"
-              >
-                <ChevronUp className="w-4 h-4" />
-              </button>
-
-              {/* Exit */}
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-black/25 hover:bg-black/40 border border-white/20 text-xs font-bold transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Close</span>
-              </button>
             </div>
           </div>
-
-          {/* Slim progress bar */}
-          <div className="h-1 w-full bg-black/15">
-            <div
-              className="h-full bg-white/90 transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
         </header>
-      ) : (
-        <div className="relative z-30 flex items-center justify-between px-4 py-2">
-          <button
-            type="button"
-            onClick={() => setHeaderCollapsed(false)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-lg"
-            style={{ backgroundColor: activeTheme.accent }}
-          >
-            <ChevronDown className="w-3.5 h-3.5" />
-            Show Toolbar ({currentIndex + 1}/{slides.length})
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900/80 text-white shadow-lg"
-          >
-            <X className="w-3.5 h-3.5" />
-            Exit
-          </button>
-        </div>
       )}
 
-      {/* Main Slide Workspace */}
-      <main className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Slide Stage */}
-          <div className={showNavigator ? 'lg:col-span-8 xl:col-span-9 space-y-4' : 'lg:col-span-12 space-y-4'}>
-            {currentSlide ? (
-              <div
-                className={`rounded-3xl border shadow-2xl transition-all duration-200 overflow-hidden ${
-                  isDark
-                    ? 'bg-slate-900/90 border-slate-700/80'
-                    : 'bg-white/95 border-slate-200/90'
-                }`}
-                style={{ fontSize: `${zoom}%` }}
-              >
-                {/* Top Slide Banner */}
-                <div
-                  className="px-6 sm:px-8 py-5 border-b flex flex-wrap items-center justify-between gap-3"
-                  style={{
-                    borderColor: isDark ? 'rgba(51,65,85,0.7)' : 'rgba(226,232,240,0.9)',
-                    background: isDark ? activeTheme.softBgDark : activeTheme.softBgLight,
-                  }}
+      {/* MAIN CENTERED CONTENT (Exact mirror of ExamPlatformPlayer container) */}
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-3 sm:px-6 py-3 sm:py-4 overflow-hidden">
+        {isFinished ? (
+          <div className="w-full max-w-[1440px] flex-1 max-h-full flex flex-col bg-white dark:bg-slate-900 rounded-[24px] shadow-[0_20px_60px_rgba(15,23,42,0.12)] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-7 space-y-4 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5 shrink-0">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  Lecture Completed — Full Theoretical Summary
+                </h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  Reviewed all {totalSlides} lecture boards
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <Button
+                  variant="outline"
+                  onClick={() => downloadLectureSlidesAsPdf({ title, subject, topic, platformName, slides })}
+                  className="gap-2"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="px-3 py-1 rounded-full text-xs font-extrabold text-white shadow-sm"
-                      style={{ backgroundColor: activeTheme.accent }}
+                  <FileText className="w-4 h-4 text-rose-500" /> Download PDF
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => downloadLectureSlidesAsDocx({ title, subject, topic, platformName, slides })}
+                  className="gap-2"
+                >
+                  <Download className="w-4 h-4 text-blue-600" /> Download DOCX
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleReset}
+                  style={{ borderColor: activeTheme.accent, color: isDark ? activeTheme.softTextDark : activeTheme.accent }}
+                  className="gap-2"
+                >
+                  <RotateCcw className="w-4 h-4" /> Teach Again
+                </Button>
+                <Button
+                  onClick={handleExitClick}
+                  style={{ backgroundColor: activeTheme.accent }}
+                  className="text-white hover:opacity-90"
+                >
+                  Back to Online Lecture Creation
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-4 flex-1 min-h-0 overflow-y-auto pr-1">
+              {slides.map((s, sIdx) => (
+                <div
+                  key={sIdx}
+                  className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                      <span className="mr-2" style={{ color: isDark ? activeTheme.softTextDark : activeTheme.accent }}>
+                        Board {sIdx + 1}.
+                      </span>
+                      {s.title}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentSlideIndex(sIdx)
+                        setIsFinished(false)
+                      }}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-900 cursor-pointer shrink-0"
                     >
-                      SLIDE {currentSlide.slideNumber || currentIndex + 1} OF {slides.length}
-                    </span>
-                    {topic && (
+                      Open Board
+                    </button>
+                  </div>
+                  {s.subtitle && (
+                    <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                      {s.subtitle}
+                    </p>
+                  )}
+                  {s.bulletPoints?.length > 0 && (
+                    <div className="space-y-1.5 pl-3 border-l-2" style={{ borderColor: activeTheme.accent }}>
+                      {s.bulletPoints.map((pt, pIdx) => (
+                        <p key={pIdx} className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                          • {pt}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {s.keyHighlight && (
+                    <p className="text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 rounded-xl border border-amber-200/80 dark:border-amber-800/50">
+                      Key Formula / Rule: {s.keyHighlight}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div
+            style={{
+              zoom: cardScale,
+              maxWidth: `min(calc(96vw / ${cardScale}), ${Math.round(1440 * cardScale)}px)`,
+              maxHeight: `calc(100% / ${cardScale})`,
+            }}
+            className="w-full flex-1 flex flex-col bg-white dark:bg-slate-900 rounded-[20px] sm:rounded-[26px] shadow-[0_20px_60px_rgba(15,23,42,0.12)] border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-7 overflow-hidden transition-all duration-150"
+          >
+            {/* TOP STRIP: Total Slides + Progress Bar (Exact mirror of ExamPlatformPlayer) */}
+            <div
+              className="rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 flex flex-row items-center justify-between gap-3 shrink-0 transition-colors duration-300"
+              style={{ backgroundColor: isDark ? activeTheme.softBgDark : activeTheme.softBgLight }}
+            >
+              <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                <div
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center font-extrabold text-base sm:text-lg shadow-sm shrink-0"
+                  style={{ backgroundColor: activeTheme.accent }}
+                >
+                  <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Total Lecture Slides
+                  </div>
+                  <div className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                    {totalSlides}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden sm:block h-8 w-px bg-slate-300/60 dark:bg-slate-700" />
+
+              <div className="flex-1 sm:max-w-sm min-w-0">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <span>
+                    Slide {currentSlideIndex + 1} of {totalSlides}
+                  </span>
+                  <span className="text-xs font-bold opacity-75">{progressPercent}%</span>
+                </div>
+                <div
+                  className="w-full h-2.5 rounded-full overflow-hidden"
+                  style={{ backgroundColor: isDark ? '#334155' : activeTheme.trackLight }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${progressPercent}%`, backgroundColor: activeTheme.accent }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Quick Slide Jump Bar (toggled from Teacher menu or footer Jump button) */}
+            {paletteOpen && (
+              <div
+                className="mt-3 p-2.5 rounded-2xl border border-slate-200/70 dark:border-slate-700 flex flex-wrap gap-1.5 shrink-0"
+                style={{ backgroundColor: isDark ? activeTheme.softBgDark : activeTheme.softBgLight }}
+              >
+                {slides.map((s, idx) => {
+                  const isCurrent = idx === currentSlideIndex
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setCurrentSlideIndex(idx)}
+                      title={`Slide ${idx + 1}: ${s.title}`}
+                      style={
+                        isCurrent
+                          ? { backgroundColor: activeTheme.accent, color: '#ffffff' }
+                          : undefined
+                      }
+                      className={`px-2.5 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        isCurrent
+                          ? 'ring-2 ring-offset-1 ring-slate-300 dark:ring-slate-600'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* THEORETICAL WHITEBOARD AREA (Replaces MCQ Question & 4 Options cleanly) */}
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto py-3">
+              <div
+                className="flex-1 rounded-2xl border-2 p-5 sm:p-7 md:p-8 flex flex-col justify-between gap-5 shadow-inner"
+                style={{
+                  borderColor: isDark ? 'rgba(51,65,85,0.9)' : '#e2e8f0',
+                  backgroundColor: isDark ? '#0b1220' : '#fcfdfe',
+                  backgroundImage: isDark
+                    ? 'radial-gradient(rgba(148,163,184,0.12) 1px, transparent 1px)'
+                    : 'radial-gradient(rgba(148,163,184,0.25) 1px, transparent 1px)',
+                  backgroundSize: '20px 20px',
+                }}
+              >
+                {/* Top of Whiteboard: Concept Tag + Heading + Underline */}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                        className="text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full"
                         style={{
+                          backgroundColor: isDark ? activeTheme.softBgDark : activeTheme.softBgLight,
                           color: isDark ? activeTheme.softTextDark : activeTheme.softTextLight,
                         }}
                       >
-                        {topic}
+                        Lecture Board {currentSlide.slideNumber || currentSlideIndex + 1}
                       </span>
-                    )}
+                      {subject && (
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {subject}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hidden sm:inline">
+                      Theoretical Whiteboard • Use ← / → keys to switch boards
+                    </span>
                   </div>
-                  <div className="text-xs font-semibold opacity-70">
-                    Use ← / → Arrow Keys to Teach
-                  </div>
-                </div>
 
-                {/* Slide Body */}
-                <div className="p-6 sm:p-10 space-y-6">
-                  <div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
+                  <div className="pb-3 border-b-2" style={{ borderColor: activeTheme.accent }}>
+                    <h2 className="text-xl sm:text-2xl md:text-[28px] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
                       {currentSlide.title}
                     </h2>
                     {currentSlide.subtitle && (
-                      <p
-                        className={`mt-2 text-sm sm:text-base font-medium ${
-                          isDark ? 'text-slate-300' : 'text-slate-600'
-                        }`}
-                      >
+                      <p className="mt-1 text-sm sm:text-base font-medium text-slate-600 dark:text-slate-300">
                         {currentSlide.subtitle}
                       </p>
                     )}
                   </div>
 
-                  {/* Bullet Points */}
+                  {/* Continuous Theoretical Board Content (No 4 MCQ option boxes) */}
                   {currentSlide.bulletPoints && currentSlide.bulletPoints.length > 0 && (
-                    <ul className="space-y-3.5">
+                    <div className="mt-5 space-y-4 pl-3 sm:pl-5 border-l-[3px]" style={{ borderColor: activeTheme.accent }}>
                       {currentSlide.bulletPoints.map((point, idx) => (
-                        <li
-                          key={idx}
-                          className={`flex items-start gap-3.5 p-3.5 rounded-2xl border ${
-                            isDark
-                              ? 'bg-slate-800/60 border-slate-700/70 text-slate-100'
-                              : 'bg-slate-50/90 border-slate-200/80 text-slate-800'
-                          }`}
-                        >
+                        <div key={idx} className="flex items-start gap-3">
                           <span
-                            className="mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold text-white shrink-0"
+                            className="mt-2.5 w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: activeTheme.accent }}
-                          >
-                            {idx + 1}
-                          </span>
-                          <span className="text-sm sm:text-base leading-relaxed font-medium">
-                            {point}
-                          </span>
-                        </li>
+                          />
+                          {renderTheoryPoint(point, activeTheme.accent, isDark)}
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   )}
 
-                  {/* Key Highlight & Example Boxes */}
+                  {/* Highlighted Formula / Theorem & Classroom Worked Example */}
                   {(currentSlide.keyHighlight || currentSlide.example) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {currentSlide.keyHighlight && (
-                        <div
-                          className={`p-4 rounded-2xl border ${
-                            isDark
-                              ? 'bg-amber-950/30 border-amber-700/50 text-amber-100'
-                              : 'bg-amber-50 border-amber-200 text-amber-950'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider mb-1.5 text-amber-600 dark:text-amber-400">
-                            <Sparkles className="w-4 h-4" />
-                            Key Highlight / Formula
+                        <div className="rounded-xl border-l-4 border-amber-500 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-4">
+                          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1.5">
+                            <Sparkles className="w-4 h-4" /> Key Formula / Core Principle
                           </div>
-                          <p className="text-sm leading-relaxed font-medium">
+                          <p className="text-sm sm:text-base font-medium leading-relaxed text-amber-950 dark:text-amber-100 whitespace-pre-line">
                             {currentSlide.keyHighlight}
                           </p>
                         </div>
                       )}
 
                       {currentSlide.example && (
-                        <div
-                          className={`p-4 rounded-2xl border ${
-                            isDark
-                              ? 'bg-emerald-950/30 border-emerald-700/50 text-emerald-100'
-                              : 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider mb-1.5 text-emerald-600 dark:text-emerald-400">
-                            <Lightbulb className="w-4 h-4" />
-                            Worked Example / Application
+                        <div className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 p-4">
+                          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-1.5">
+                            <Lightbulb className="w-4 h-4" /> Classroom Example / Application
                           </div>
-                          <p className="text-sm leading-relaxed font-medium">
+                          <p className="text-sm sm:text-base font-medium leading-relaxed text-emerald-950 dark:text-emerald-100 whitespace-pre-line">
                             {currentSlide.example}
                           </p>
                         </div>
@@ -689,152 +1012,157 @@ export default function LectureSlidesPlayer({
                     </div>
                   )}
 
-                  {/* Speaker / Teaching Notes */}
-                  {showSpeakerNotes && currentSlide.speakerNotes && (
+                  {/* Speaker / Teacher Explanation Script (toggled like Answer key) */}
+                  {isSpeakerNotesVisible && currentSlide.speakerNotes && (
                     <div
-                      className={`p-4 sm:p-5 rounded-2xl border-l-4 ${
-                        isDark
-                          ? 'bg-slate-800/80 border-slate-700 text-slate-200'
-                          : 'bg-indigo-50/60 border-indigo-200 text-slate-700'
-                      }`}
-                      style={{ borderLeftColor: activeTheme.accent }}
+                      className="mt-5 rounded-xl border p-4 bg-indigo-50/75 dark:bg-slate-900/90 border-indigo-200 dark:border-slate-700"
                     >
-                      <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider mb-1.5">
-                        <MessageSquareText className="w-4 h-4" style={{ color: activeTheme.accent }} />
-                        Lecturer Teaching Script / Notes
+                      <div
+                        className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider mb-1.5"
+                        style={{ color: isDark ? activeTheme.softTextDark : activeTheme.accent }}
+                      >
+                        <BookOpen className="w-4 h-4" /> Teacher Explanation Notes
                       </div>
-                      <p className="text-xs sm:text-sm leading-relaxed">
+                      <p className="text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-line">
                         {currentSlide.speakerNotes}
                       </p>
                     </div>
                   )}
+
+                  {/* Optional Teacher Live Whiteboard Scratchpad */}
+                  {showScratchpad && (
+                    <div className="mt-5">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                          <PenTool className="w-3.5 h-3.5" style={{ color: activeTheme.accent }} />
+                          Live Whiteboard Notes (Board {currentSlideIndex + 1})
+                        </span>
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={boardNotes[currentSlideIndex] || ''}
+                        onChange={(e) =>
+                          setBoardNotes((prev) => ({
+                            ...prev,
+                            [currentSlideIndex]: e.target.value,
+                          }))
+                        }
+                        placeholder="Write extra derivations, definitions, or class examples live on this board..."
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm sm:text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                {/* Slide Footer Navigation */}
-                <div
-                  className={`px-6 sm:px-8 py-4 border-t flex items-center justify-between gap-3 ${
-                    isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50/80 border-slate-200'
+                {/* Whiteboard Marker Tray Aesthetic Footer */}
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
+                  <span>{platformName} • Classroom Whiteboard View</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-5 h-1.5 rounded-full bg-slate-800 dark:bg-slate-300" />
+                    <span className="w-5 h-1.5 rounded-full bg-blue-600" />
+                    <span className="w-5 h-1.5 rounded-full bg-rose-500" />
+                    <span className="w-5 h-1.5 rounded-full bg-emerald-600" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* FOOTER BUTTONS: < Previous, Clear Board Note / Board Pad / Notes / Jump ... Next > (Exact mirror of ExamPlatformPlayer) */}
+            <div className="mt-3 sm:mt-4 pt-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCurrentSlideIndex((p) => Math.max(0, p - 1))}
+                  disabled={currentSlideIndex === 0}
+                  style={{
+                    backgroundColor: isDark ? activeTheme.softBgDark : activeTheme.softBgLight,
+                    color: isDark ? activeTheme.softTextDark : activeTheme.softTextLight,
+                  }}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base transition-opacity hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowScratchpad((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base transition-colors cursor-pointer ${
+                    showScratchpad
+                      ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200'
+                      : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
+                  <PenTool className="w-4 h-4" />
+                  <span className="hidden sm:inline">{showScratchpad ? 'Hide Board Pad' : 'Board Pad'}</span>
+                </button>
+
+                {showScratchpad && (
                   <button
                     type="button"
-                    onClick={goPrev}
-                    disabled={currentIndex === 0}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isDark
-                        ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-white'
-                        : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-800'
-                    }`}
+                    onClick={handleClearBoardNote}
+                    disabled={!boardNotes[currentSlideIndex]?.trim()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-base transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                    Previous Slide
+                    <Eraser className="w-4 h-4" />
+                    Clear
                   </button>
+                )}
 
-                  <span className="text-xs font-bold opacity-75">
-                    {currentIndex + 1} / {slides.length}
-                  </span>
+                <button
+                  type="button"
+                  onClick={handleToggleSlideNotes}
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-base transition-colors cursor-pointer ${
+                    isSpeakerNotesVisible
+                      ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                      : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {isSpeakerNotesVisible ? (
+                    <>
+                      <EyeOff className="w-4 h-4" /> Hide Notes
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-4 h-4" /> Teaching Notes
+                    </>
+                  )}
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    disabled={currentIndex >= slides.length - 1}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ backgroundColor: activeTheme.accent }}
-                  >
-                    Next Slide
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen((p) => !p)}
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-base transition-colors cursor-pointer"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                  <span className="hidden md:inline">Slides</span>
+                </button>
               </div>
-            ) : (
-              <div className="p-12 text-center rounded-3xl bg-white/90 text-slate-700">
-                No slides found in this lecture deck.
-              </div>
-            )}
+
+              {currentSlideIndex === totalSlides - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setIsFinished(true)}
+                  style={{ backgroundColor: activeTheme.accent }}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl hover:opacity-90 text-white font-semibold text-xs sm:text-base shadow-md transition-opacity cursor-pointer"
+                >
+                  Finish
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCurrentSlideIndex((p) => Math.min(totalSlides - 1, p + 1))}
+                  style={{ backgroundColor: activeTheme.accent }}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl hover:opacity-90 text-white font-semibold text-xs sm:text-base shadow-md transition-opacity cursor-pointer"
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
-
-          {/* Right Slide Navigator Panel */}
-          {showNavigator && (
-            <aside
-              className={`lg:col-span-4 xl:col-span-3 rounded-3xl border shadow-xl p-5 sticky top-4 ${
-                isDark
-                  ? 'bg-slate-900/90 border-slate-700/80'
-                  : 'bg-white/95 border-slate-200/90'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-extrabold flex items-center gap-2">
-                  <LayoutGrid className="w-4 h-4" style={{ color: activeTheme.accent }} />
-                  Slide Navigator
-                </h3>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  {slides.length} Slides
-                </span>
-              </div>
-
-              {/* Compact Number Grid */}
-              <div className="grid grid-cols-5 gap-2 mb-4">
-                {slides.map((s, idx) => {
-                  const isActive = idx === currentIndex
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      title={`Slide ${idx + 1}: ${s.title}`}
-                      className={`h-9 rounded-xl text-xs font-bold border transition-all ${
-                        isActive
-                          ? 'text-white shadow-md scale-105 border-transparent'
-                          : isDark
-                            ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                      style={isActive ? { backgroundColor: activeTheme.accent } : undefined}
-                    >
-                      {idx + 1}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Slide Outline List */}
-              <p className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-2">
-                Lecture Outline
-              </p>
-              <div className="space-y-1.5 max-h-[380px] overflow-y-auto pr-1">
-                {slides.map((s, idx) => {
-                  const isActive = idx === currentIndex
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition-all flex items-start gap-2 ${
-                        isActive
-                          ? 'font-bold shadow-sm'
-                          : isDark
-                            ? 'border-slate-800 hover:bg-slate-800/70 text-slate-300'
-                            : 'border-slate-100 hover:bg-slate-50 text-slate-700'
-                      }`}
-                      style={
-                        isActive
-                          ? {
-                              backgroundColor: isDark ? activeTheme.softBgDark : activeTheme.softBgLight,
-                              borderColor: activeTheme.accent,
-                              color: isDark ? activeTheme.softTextDark : activeTheme.softTextLight,
-                            }
-                          : undefined
-                      }
-                    >
-                      <span className="font-extrabold shrink-0">{idx + 1}.</span>
-                      <span className="line-clamp-2">{s.title}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </aside>
-          )}
-        </div>
+        )}
       </main>
     </div>
   )
